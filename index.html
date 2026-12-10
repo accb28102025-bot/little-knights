@@ -5,7 +5,7 @@
 <link rel="icon" type="image/png" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Little Knights">
 <meta name="description" content="Learn chess with Professor Hoot: lessons, cartoons, puzzles and games for kids aged 4 to 8.">
-<script>addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__installPrompt=e});
+<script>window.__webapp=true;addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__installPrompt=e});
 if('serviceWorker' in navigator&&location.protocol==='https:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));</script>
 
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -313,6 +313,17 @@ button.pulse:not(:disabled){animation:btnpulse 1.2s infinite}
  .mnode{width:110px}.mnode .disc{width:62px;height:62px;font-size:24px}.mnode.castle .disc{width:70px;height:70px;font-size:38px}.mnode .ml{font-size:12px}.here{width:56px}
  .lbanner b{font-size:19px}.dcart{width:70px}.dailychest b{font-size:19px}.memgrid{gap:8px}
 }
+
+/* install + share */
+.installbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:var(--card);border:3px solid var(--blue);border-radius:22px;padding:12px 16px;margin-bottom:16px;box-shadow:var(--sh)}
+.installbar img{border-radius:14px;flex:none}.installbar div{flex:1;min-width:180px}.installbar b{display:block;font:800 19px "Baloo 2",sans-serif}.installbar small{color:var(--mute);font-weight:700}
+.steps{list-style:none;padding:0;margin:14px 0;text-align:left;display:grid;gap:10px}
+.steps li{display:flex;align-items:center;gap:12px;background:var(--blue2);border-radius:16px;padding:10px 12px;font-size:16px}
+.stepn{width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:900;flex:none}
+.stepic{width:46px;height:46px;border-radius:12px;background:#fff;display:grid;place-items:center;flex:none;box-shadow:0 2px 0 rgba(0,0,0,.1)}
+.addtxt{color:#2f6fe4;font-size:15px}
+.sharearrow{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:80;font:900 64px/1 "Baloo 2",sans-serif;color:#ff6b5b;text-shadow:0 3px 0 #fff;animation:arrowbob .8s infinite alternate;pointer-events:none}
+@keyframes arrowbob{to{transform:translate(-50%,12px)}}
 
 </style></head><body>
 <div class="app"><header class="top"><a class="brand" href="#home"></a><div id="stats" class="row" style="flex-wrap:nowrap;gap:8px"></div></header>
@@ -1560,7 +1571,7 @@ VIEWS.home = () => {
     ['stickers', 'Stickers', `${Object.keys(P.stickers).length} of ${Art.STICKERS.length} found`, '#ef5b9c', 'P', 'My sticker album!']];
   main.innerHTML = `
   <section class="hello"><div class="hbuddy">${me('bob')}</div><div class="bubble"><h1>Hi, ${esc(kid())}!</h1><p>What shall we do today?</p></div>${OWL}<div class="clouds" aria-hidden="true">${Art.DECO.cloud}${Art.DECO.cloud}</div></section>
-  ${dailyChestBanner()}
+  ${installBanner()}${dailyChestBanner()}
   <div class="kidtiles">${tiles.map(([id, t, sub, c, pc, say]) => `<button class="kt" style="--c:${c}" ${id === 'cont' ? 'id="cont"' : `data-go="${id}"`} data-say="${esc(say)}">
     <span class="kart">${glyph(pc)}</span><b>${t}</b><small>${sub}</small></button>`).join('')}</div>
   <div class="sec"><h2>Today's training</h2><span class="mute">${P.age <= 5 ? 'About 10–15 minutes' : 'About 20 minutes'}</span></div>
@@ -1573,6 +1584,7 @@ VIEWS.home = () => {
     <small class="mute">${w} · age ${L.age}</small><h3>${esc(L.name)}</h3><p class="mute" style="margin:4px 0 10px">${esc(L.blurb)}</p>
     <div class="bar"><i style="width:${pct}%;background:${L.color}"></i></div><small class="mute">${pct}% done${levelPassed(li) ? ' · Level passed' : ''}</small></div>`; }).join('')}</div>`;
   const c = $('#cont'); c && (c.onclick = () => nx ? startLesson(nx[0], nx[1]) : go('learn'));
+  bindInstall();
   const dc = $('#daily'); dc && (dc.onclick = () => { P.chestDay = today(); save(); openChest('Your daily treasure!', () => go('stickers')); });
   if (!P.welcomed) { P.welcomed = 1; save(); } else speak(`Hi ${kid()}! What shall we do today?`);
 };
@@ -2149,7 +2161,8 @@ VIEWS.settings = () => {
       $('#m2').onclick = closeModal;
     });
   };
-  if (window.__installPrompt) { $('#installbtn').style.display = ''; $('#installbtn').onclick = async () => { try { window.__installPrompt.prompt(); await window.__installPrompt.userChoice; } catch (e) {} window.__installPrompt = null; $('#installbtn').style.display = 'none'; }; }
+  if (window.__webapp && !standalone()) { $('#installbtn').style.display = ''; $('#installbtn').onclick = installNow; }
+  if (window.__webapp) $('#installcard').insertAdjacentHTML('beforeend', '<button id="sharebtn" style="margin-left:8px">Share with other parents</button>'), $('#sharebtn').onclick = shareApp;
   if (matchMedia('(display-mode: standalone)').matches) $('#installtxt').textContent = 'Little Knights is installed on this device.';
   $('#reset').onclick = () => modal(`<h2>Reset everything?</h2><p>This clears lessons, stars, coins and XP on this device. It cannot be undone.</p><div class="row" style="justify-content:center"><button id="m1" style="background:var(--coral);color:#fff">Yes, reset</button><button id="m2">Cancel</button></div>`, () => {
     $('#m1').onclick = () => { P = JSON.parse(JSON.stringify(DEF)); save(); closeModal(); go('home'); onboard(); }; $('#m2').onclick = closeModal;
@@ -2467,6 +2480,46 @@ function dailyChestBanner() {
   if (P.chestDay === today()) return '';
   return `<button class="dailychest" id="daily" data-say="Daily treasure!"><span class="dcart">${Art.CHEST}</span><span><b>Daily treasure chest!</b><small>Open it for a surprise sticker</small></span></button>`;
 }
+
+// ---------- install + share (web app only) ----------
+const UA = navigator.userAgent, IOS = /iPhone|iPad|iPod/.test(UA) || (/Macintosh/.test(UA) && navigator.maxTouchPoints > 1);
+const IOS_CHROME = IOS && /CriOS|FxiOS|EdgiOS/.test(UA), ANDROID = /Android/.test(UA);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const SHARE_IC = `<svg viewBox="0 0 24 24" class="ic" style="width:30px;height:30px;color:#2f6fe4"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>`;
+const ADD_IC = `<svg viewBox="0 0 24 24" class="ic" style="width:30px;height:30px;color:#1d2440"><rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8v8M8 12h8"/></svg>`;
+const DOTS_IC = `<svg viewBox="0 0 24 24" style="width:30px;height:30px"><circle cx="12" cy="5" r="2.2" fill="#1d2440"/><circle cx="12" cy="12" r="2.2" fill="#1d2440"/><circle cx="12" cy="19" r="2.2" fill="#1d2440"/></svg>`;
+function installBanner() {
+  if (!window.__webapp || standalone()) return '';
+  try { if (+localStorage.getItem('lk-install-later') > Date.now()) return ''; } catch (e) {}
+  return `<div class="installbar" id="installbar"><img src="icon-192.png" alt="" width="56" height="56"><div><b>Put Little Knights on your home screen</b><small>Opens like an app, works without internet.</small></div>
+    <button class="primary" id="ibgo">${window.__installPrompt ? 'Install app' : 'Show me how'}</button><button class="ghost" id="iblater" aria-label="Not now">Later</button></div>`;
+}
+function bindInstall() {
+  const g = $('#ibgo'); if (!g) return;
+  g.onclick = () => installNow();
+  $('#iblater').onclick = () => { try { localStorage.setItem('lk-install-later', Date.now() + 3 * 864e5); } catch (e) {} $('#installbar').remove(); };
+}
+async function installNow() {
+  if (window.__installPrompt) {
+    const p = window.__installPrompt; window.__installPrompt = null;
+    try { p.prompt(); const r = await p.userChoice; if (r.outcome === 'accepted') { toast('Installed! Look for the knight icon.'); $('#installbar')?.remove(); return; } } catch (e) {}
+  }
+  const step = (n, icon, txt) => `<li><span class="stepn">${n}</span><span class="stepic">${icon}</span><span>${txt}</span></li>`;
+  const steps = IOS && !IOS_CHROME ? [step(1, SHARE_IC, 'Tap the <b>Share</b> button at the bottom of Safari (a square with an arrow up).'), step(2, ADD_IC, 'Scroll down the list and tap <b>Add to Home Screen</b>.'), step(3, '<b class="addtxt">Add</b>', 'Tap <b>Add</b> at the top right. Done!')]
+    : IOS_CHROME ? [step(1, SHARE_IC, 'Tap the <b>Share</b> button at the top right, next to the address bar.'), step(2, ADD_IC, 'Tap <b>Add to Home Screen</b>.'), step(3, '<b class="addtxt">Add</b>', 'Tap <b>Add</b>. Done!')]
+    : ANDROID ? [step(1, DOTS_IC, 'Tap the <b>menu</b> (three dots) at the top right of the browser.'), step(2, ADD_IC, 'Tap <b>Install app</b> or <b>Add to Home screen</b>.'), step(3, '<b class="addtxt">Install</b>', 'Tap <b>Install</b>. Done!')]
+    : [step(1, ADD_IC, 'Look in the address bar for the <b>install</b> icon (a screen with an arrow), or open the browser menu.'), step(2, '<b class="addtxt">Install</b>', 'Choose <b>Install Little Knights</b>. Done!')];
+  modal(`<img src="icon-192.png" alt="" width="72" height="72" style="border-radius:18px"><h2>Add to your home screen</h2>
+    <ol class="steps">${steps.join('')}</ol>${IOS && !IOS_CHROME ? '<p class="mute" style="font-size:14px">Must be opened in <b>Safari</b>. In another app (like WhatsApp), first tap ⋯ and choose <b>Open in Safari</b>.</p>' : ''}
+    <button class="primary" id="m1">Got it</button>`, () => $('#m1').onclick = closeModal);
+  if (IOS && !IOS_CHROME) { const a = document.createElement('div'); a.className = 'sharearrow'; a.innerHTML = '↓'; document.body.appendChild(a); setTimeout(() => a.remove(), 9000); }
+}
+async function shareApp() {
+  const url = location.href.split('#')[0], text = 'Little Knights: a fun chess app for kids aged 4 to 8. Free, no ads.';
+  try { if (navigator.share) { await navigator.share({ title: 'Little Knights Chess', text, url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link copied! Paste it to other parents.'); } catch (e) { modal(`<h2>Share Little Knights</h2><p>Send this link to other parents:</p><input value="${esc(url)}" readonly onclick="this.select()"><button class="primary" id="m1" style="margin-top:12px">Done</button>`, () => $('#m1').onclick = closeModal); }
+}
+addEventListener('beforeinstallprompt', () => { const g = $('#ibgo'); if (g) g.textContent = 'Install app'; });
 
 window.__state = () => ({ R, P });
 renderTop(); route();
