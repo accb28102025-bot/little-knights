@@ -324,6 +324,44 @@ button.pulse:not(:disabled){animation:btnpulse 1.2s infinite}
 .addtxt{color:#2f6fe4;font-size:15px}
 .sharearrow{position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:80;font:900 64px/1 "Baloo 2",sans-serif;color:#ff6b5b;text-shadow:0 3px 0 #fff;animation:arrowbob .8s infinite alternate;pointer-events:none}
 @keyframes arrowbob{to{transform:translate(-50%,12px)}}
+/* ===== v4 polish ===== */
+.board{border:10px solid var(--frame,#c98a4b);border-radius:20px;box-shadow:0 8px 0 var(--frame2,#9c6430),0 14px 28px rgba(30,40,80,.18)}
+[data-board=mint]{--frame:#6fae7b;--frame2:#4d8a5a}[data-board=candy]{--frame:#f2a6c4;--frame2:#d6789f}[data-board=sunset]{--frame:#e9955a;--frame2:#c4703a}
+[data-board=night]{--frame:#3a4470;--frame2:#252c4f}[data-board=ocean]{--frame:#5b86e0;--frame2:#3f66b8}
+.sq.tgt::before{animation:dotpop .25s ease-out}@keyframes dotpop{from{transform:scale(0)}}
+.sq.chk{animation:chkpulse 1s infinite alternate}@keyframes chkpulse{to{filter:brightness(1.15)}}
+.sq.colhl::after,.sq.rowhl::after{content:"";position:absolute;inset:0;background:rgba(255,200,61,.35)}
+.sq.target{box-shadow:inset 0 0 0 5px #ff6b5b,inset 0 0 0 100cqw rgba(255,107,91,.25)}
+button:active{transform:scale(.97)}
+/* speaker chip + explanation box */
+.spk{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;background:rgba(255,255,255,.14);border-radius:99px;padding:3px 12px 3px 3px;font:700 14px Nunito,sans-serif;color:#fff}
+.spkface{width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:28px;overflow:hidden;flex:none}
+.spkface .owl.mini{width:30px}.spkface .buddy{width:32px}
+.spk.talking .spkface{animation:talkbob .4s infinite}
+@keyframes talkbob{50%{transform:translateY(-3px) scale(1.06)}}
+.whybox{display:flex;gap:10px;align-items:flex-start;background:#fff4c9;color:#5a4200;border-radius:16px;padding:10px 14px;font-weight:700;line-height:1.35;border:2px solid #ffd54a;animation:popin .35s cubic-bezier(.3,1.6,.5,1)}
+.whybox .ic{color:#c99400;flex:none;margin-top:2px}
+.status:has(.whybox){min-height:auto}
+.recap{display:flex;flex-direction:column;gap:4px;background:#fff4c9;color:#5a4200;border:3px dashed #ffc83d;border-radius:18px;padding:12px 16px;margin:10px 0;font-weight:700}
+.recap b{font:800 22px "Baloo 2",sans-serif;color:#b57900}
+/* home extras + dark mode fix for the sky scene */
+.hello{color:#1d2440}.hello .bubble{background:#fff;color:#1d2440}.hello .bubble::after{border-left-color:#fff}.hello .bubble p{color:#5c6688}
+.hello::before{content:"";position:absolute;left:-30px;top:-30px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#ffe27a 0 45%,rgba(255,226,122,0) 70%)}
+.hello::after{content:"";position:absolute;left:0;right:0;bottom:-40px;height:90px;background:radial-gradient(60% 80px at 20% 100%,#9fdc84 98%,transparent),radial-gradient(55% 70px at 80% 100%,#86cf6e 98%,transparent);pointer-events:none}
+.practice,.tipcard{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin-bottom:12px;padding:10px 16px;min-height:76px;border-radius:22px}
+.practice{background:#e9fbe9;color:#1d4d2a;box-shadow:0 5px 0 #9ad8a5;border:0}.tipcard{background:var(--card);box-shadow:var(--sh)}
+.practice b,.tipcard b{display:block;font:800 19px "Baloo 2",sans-serif}.practice small,.tipcard small{font-weight:700;font-size:15px;color:inherit;opacity:.85}
+.tipcard>span:nth-child(2){flex:1}
+.pface{width:54px;height:54px;border-radius:16px;background:#fff;display:grid;place-items:center;font-size:44px;flex:none;overflow:hidden;box-shadow:0 2px 0 rgba(0,0,0,.08)}
+.pface .owl.mini{width:48px}
+.kt .kart{animation:wig 4s ease-in-out infinite}.kt:nth-child(2) .kart{animation-delay:-1s}.kt:nth-child(3) .kart{animation-delay:-2s}.kt:nth-child(4) .kart{animation-delay:-3s}
+@keyframes wig{0%,85%,100%{transform:rotate(0)}90%{transform:rotate(-8deg)}95%{transform:rotate(8deg)}}
+/* cast */
+.cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:12px;margin-bottom:6px}
+.castc{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 6px;min-height:auto;background:var(--card);border-radius:20px;box-shadow:var(--sh);font-size:13px;text-align:center}
+.castf{width:72px;height:72px;border-radius:50%;background:var(--blue2);display:grid;place-items:center;font-size:58px;overflow:hidden}
+.castf .owl.mini{width:64px}.castf .buddy{width:66px}
+@media (max-width:900px){.hello::after{bottom:-50px}.pface{width:46px;height:46px;font-size:38px}}
 
 </style></head><body>
 <div class="app"><header class="top"><a class="brand" href="#home"></a><div id="stats" class="row" style="flex-wrap:nowrap;gap:8px"></div></header>
@@ -628,31 +666,31 @@ const LEVELS = [
     { say: "Now tap c3.", fen: E8, task: { type: 'tap', targets: ['c3'] } },
     { say: "Last one, the tricky one. Tap h8!", fen: E8, task: { type: 'tap', targets: ['h8'] } },
   ]},
-  { id: 'rook', title: 'The Rook', steps: [
+  { id: 'rook', title: 'Rocky the Rook', steps: [
     { movie: 'rook' },
     { movie: 'how' },
     { say: "Let's play Star Hunt! Move the rook to collect every star. Drag it, or tap the rook and then tap a square.", fen: F('8/8/8/8/8/8/8/R7'), task: { type: 'stars', stars: ['a6','f6','f2'] } },
     { say: "Super! Here's a harder one. Can you get all four stars?", fen: F('8/8/8/8/8/8/8/7R'), task: { type: 'stars', stars: ['h8','c8','c3','e3'] } },
   ]},
-  { id: 'bishop', title: 'The Bishop', steps: [
+  { id: 'bishop', title: 'Bella the Bishop', steps: [
     { movie: 'bishop' },
     { say: "Here's something magic. A bishop on a dark square stays on dark squares forever and ever. Catch the stars!", fen: F('8/8/8/8/8/8/8/2B5'), task: { type: 'stars', stars: ['f4','d6','b8'] } },
     { say: "This bishop lives on the light squares. Off you go!", fen: F('8/8/8/8/8/8/8/5B2'), task: { type: 'stars', stars: ['h3','e6','c4'] } },
   ]},
-  { id: 'queen', title: 'The Queen', steps: [
+  { id: 'queen', title: 'Queen Quinn', steps: [
     { movie: 'queen' },
     { say: "Wow, look at all those squares! Let's see how fast the queen can collect these stars.", fen: F('8/8/8/8/8/8/8/3Q4'), task: { type: 'stars', stars: ['d7','g4','b4'] } },
   ]},
-  { id: 'king', title: 'The King', steps: [
+  { id: 'king', title: 'King Kingsley', steps: [
     { movie: 'king' },
     { say: "Help the king go for a little walk to collect the stars. One step at a time!", fen: F('8/8/8/8/8/8/8/4K3'), task: { type: 'stars', stars: ['d2','d3','e4'] } },
   ]},
-  { id: 'knight', title: 'The Knight', steps: [
+  { id: 'knight', title: 'Nico the Knight', steps: [
     { movie: 'knight' },
     { say: "Can you find every square this knight can jump to? There are eight. Tap them all!", fen: F('8/8/8/8/4N3/8/8/8'), task: { type: 'tap', targets: 'moves:e4', all: true } },
     { say: "Gallop, gallop! Collect the stars with your knight.", fen: F('8/8/8/8/8/8/8/1N6'), task: { type: 'stars', stars: ['c3','d5','f6'] } },
   ]},
-  { id: 'pawn', title: 'The Pawn', steps: [
+  { id: 'pawn', title: 'Pip the Pawn', steps: [
     { movie: 'pawn' },
     { say: "Your turn. Capture the black pawn with your white pawn!", fen: F('8/8/8/8/3p4/4P3/8/8'), task: { type: 'move', goal: 'capture:p', n: 1 } },
     { say: "Now march this pawn up to collect the stars. Remember the big first jump!", fen: F('8/8/8/8/8/8/3P4/8'), task: { type: 'stars', stars: ['d4','d6'] } },
@@ -661,14 +699,14 @@ const LEVELS = [
     { say: "This is how every chess game begins. The pawns stand in a row at the front, like a wall.", fen: START, hl: ['a2','b2','c2','d2','e2','f2','g2','h2'] },
     { say: "Rooks go in the corners. Knights stand next to them, and then the bishops.", fen: START, hl: ['a1','h1','b1','g1','c1','f1'] },
     { say: "The queen loves her own colour. The white queen stands on a light square, and the king stands right beside her.", fen: START, hl: ['d1','e1'] },
-    { say: "Quick question! Which piece stands in the corner?", fen: START, task: { type: 'quiz', options: ['Rook', 'Knight', 'King'], answer: 0 } },
-    { say: "And who moves first in a chess game?", fen: START, task: { type: 'quiz', options: ['White', 'Black'], answer: 0 } },
+    { say: "Quick question! Which piece stands in the corner?", fen: START, task: { type: 'quiz', options: ['Rook', 'Knight', 'King'], answer: 0, why: 'Rooks always start in the corners, like castle towers guarding the board.' } },
+    { say: "And who moves first in a chess game?", fen: START, task: { type: 'quiz', options: ['White', 'Black'], answer: 0, why: 'White always makes the very first move.' } },
   ]},
   { id: 'test1', title: 'Level Check', test: true, steps: [
     { say: "Time for your Level Check, {name}! Just do your best. Tap the square f6.", fen: E8, task: { type: 'tap', targets: ['f6'] } },
     { say: "Collect the stars with the rook.", fen: F('8/8/8/8/8/8/8/R7'), task: { type: 'stars', stars: ['a8','h8'] } },
     { say: "Tap all the squares this knight can jump to.", fen: F('8/8/8/8/8/8/8/6N1'), task: { type: 'tap', targets: 'moves:g1', all: true } },
-    { say: "Which piece moves in an L shape?", fen: E8, task: { type: 'quiz', options: ['Bishop', 'Knight', 'Rook'], answer: 1 } },
+    { say: "Which piece moves in an L shape?", fen: E8, task: { type: 'quiz', options: ['Bishop', 'Knight', 'Rook'], answer: 1, why: 'Only the knight jumps in an L: two steps, then one to the side.' } },
   ]},
  ]},
  { id: 'L2', name: 'Knight Rider', age: '5+', color: '#2f7fd6', icon: 'n', blurb: 'Capture, piece values, check and special moves.',
@@ -681,9 +719,9 @@ const LEVELS = [
   { id: 'values', title: 'What Are Pieces Worth?', steps: [
     { say: "Not all pieces are worth the same. A pawn is worth one point. Knights and bishops are worth three.", fen: F('8/8/8/8/2NBP3/8/8/8'), hl: ['c4','d4','e4'] },
     { say: "A rook is worth five, and the mighty queen is worth nine! The king is priceless, because you can never lose him.", fen: F('8/8/8/8/2RQK3/8/8/8'), hl: ['c4','d4'] },
-    { say: "Which is worth more?", fen: F('8/8/8/8/3RN3/8/8/8'), task: { type: 'quiz', options: ['Rook', 'Knight'], answer: 0 } },
+    { say: "Which is worth more?", fen: F('8/8/8/8/3RN3/8/8/8'), task: { type: 'quiz', options: ['Rook', 'Knight'], answer: 0, why: 'A rook is worth 5 points, and a knight is worth 3.' } },
     { say: "Your pawn can capture two pieces. Take the one worth the most!", fen: F('8/8/8/2q1n3/3P4/8/8/8'), task: { type: 'move', goal: 'capture:q', n: 1 } },
-    { say: "Would you swap your queen for a pawn?", fen: E8, task: { type: 'quiz', options: ['Yes!', 'No way!'], answer: 1 } },
+    { say: "Would you swap your queen for a pawn?", fen: E8, task: { type: 'quiz', options: ['Yes!', 'No way!'], answer: 1, why: 'The queen is worth 9 pawns, so never swap her for just one!' } },
   ]},
   { id: 'check', title: 'Check!', steps: [
     { movie: 'check' },
@@ -708,7 +746,7 @@ const LEVELS = [
     { say: "Black's pawn just jumped two squares. Capture it, en passant!", fen: '8/8/8/3pP3/8/8/8/8 w - d6 0 1', task: { type: 'move', goal: 'uci:e5d6', n: 1 } },
   ]},
   { id: 'test2', title: 'Level Check', test: true, steps: [
-    { say: "Level Check time! Capture the piece worth the most.", fen: F('8/8/8/2r1b3/3N4/8/8/8'), task: { type: 'quiz', options: ['Rook', 'Bishop'], answer: 0 } },
+    { say: "Level Check time! Capture the piece worth the most.", fen: F('8/8/8/2r1b3/3N4/8/8/8'), task: { type: 'quiz', options: ['Rook', 'Bishop'], answer: 0, why: 'The rook is worth 5, and the bishop only 3.' } },
     { say: "Give check to the black king.", fen: F('4k3/8/8/8/8/8/8/1Q2K3'), task: { type: 'move', goal: 'check', n: 1 } },
     { say: "Castle your king to safety.", fen: '4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1', task: { type: 'move', goal: 'uci:e1g1', n: 1 } },
     { say: "Make a new queen!", fen: F('8/1P6/8/8/8/8/8/8'), task: { type: 'move', goal: 'promote', n: 1 } },
@@ -718,11 +756,11 @@ const LEVELS = [
    skill: 'Checkmate', lessons: [
   { id: 'mate', title: 'Checkmate Wins!', steps: [
     { movie: 'mate' },
-    { say: "Look at this king. It is in check, and its own pawns are stuck in the way. Is it checkmate?", fen: F('R5k1/5ppp/8/8/8/8/8/6K1 b'), task: { type: 'quiz', options: ['Yes, checkmate!', 'No, it can escape'], answer: 0 } },
+    { say: "Look at this king. It is in check, and its own pawns are stuck in the way. Is it checkmate?", fen: F('R5k1/5ppp/8/8/8/8/8/6K1 b'), task: { type: 'quiz', options: ['Yes, checkmate!', 'No, it can escape'], answer: 0, why: 'The king is in check, and his own pawns block every escape square. That is checkmate.' } },
   ]},
   { id: 'stalemate', title: 'Stalemate: Oops, a Tie', steps: [
     { movie: 'stalemate' },
-    { say: "So when you are winning, always leave the king a little room, until you can checkmate. Is it a win or a tie when nobody can move and the king is not in check?", fen: F('k7/2Q5/1K6/8/8/8/8/8 b'), task: { type: 'quiz', options: ['A win', 'A tie'], answer: 1 } },
+    { say: "So when you are winning, always leave the king a little room, until you can checkmate. Is it a win or a tie when nobody can move and the king is not in check?", fen: F('k7/2Q5/1K6/8/8/8/8/8 b'), task: { type: 'quiz', options: ['A win', 'A tie'], answer: 1, why: 'When the king is not in check but nobody can move, it is stalemate: a tie.' } },
   ]},
   { id: 'backrank', title: 'Back-Rank Mate', steps: [
     { say: "When a king hides behind its own pawns, it can get trapped on the back row. Find the checkmate!", fen: F('6k1/5ppp/8/8/8/8/8/R5K1'), task: { type: 'move', goal: 'mate', n: 1 } },
@@ -745,7 +783,7 @@ const LEVELS = [
     { say: "Level Check! Checkmate in one.", fen: F('k7/pp6/8/8/8/8/8/K2R4'), task: { type: 'move', goal: 'mate', n: 1 } },
     { say: "Checkmate with the queen.", fen: F('k7/8/1K6/8/8/8/8/7Q'), task: { type: 'move', goal: 'mate', n: 1 } },
     { say: "Knight and rook working together. Checkmate!", fen: F('6k1/6pp/7N/8/8/8/8/3R2K1'), task: { type: 'move', goal: 'mate', n: 1 } },
-    { say: "Is it checkmate or stalemate when the king can't move but is not in check?", fen: E8, task: { type: 'quiz', options: ['Checkmate', 'Stalemate'], answer: 1 } },
+    { say: "Is it checkmate or stalemate when the king can't move but is not in check?", fen: E8, task: { type: 'quiz', options: ['Checkmate', 'Stalemate'], answer: 1, why: 'Checkmate needs a check. No check and no moves is stalemate.' } },
   ]},
  ]},
  { id: 'L4', name: 'Tactic Tiger', age: '7+', color: '#d6455d', icon: 'b', blurb: 'Forks, pins, skewers and free pieces.',
@@ -771,13 +809,13 @@ const LEVELS = [
   ]},
   { id: 'protect', title: 'Protect Your Pieces', steps: [
     { say: "Good players look at what the other side is attacking before every move. Ask yourself: is anything of mine in danger?", fen: F('4k3/8/8/3b4/8/5N2/8/4K3'), arrows: [['d5','f3']] },
-    { say: "The bishop is attacking your knight! What should you do?", fen: F('4k3/8/8/3b4/8/5N2/8/4K3'), task: { type: 'quiz', options: ['Move it or protect it', 'Ignore it'], answer: 0 } },
+    { say: "The bishop is attacking your knight! What should you do?", fen: F('4k3/8/8/3b4/8/5N2/8/4K3'), task: { type: 'quiz', options: ['Move it or protect it', 'Ignore it'], answer: 0, why: 'If a piece is attacked, move it to a safe square or protect it with a friend.' } },
   ]},
   { id: 'test4', title: 'Level Check', test: true, steps: [
     { say: "Level Check! Win the rook with a knight fork.", fen: F('r3k3/8/8/3N4/8/8/8/4K3'), task: { type: 'move', goal: 'capture:r', n: 2 } },
     { say: "Grab the free piece.", fen: F('4k3/8/8/8/5n2/6P1/8/4K3'), task: { type: 'move', goal: 'capture:n', n: 1 } },
     { say: "Skewer! Win the queen.", fen: F('4q3/8/8/4k3/8/8/8/R5K1'), task: { type: 'move', goal: 'capture:q', n: 2 } },
-    { say: "Which is the fork champion?", fen: E8, task: { type: 'quiz', options: ['Knight', 'King', 'Pawn'], answer: 0 } },
+    { say: "Which is the fork champion?", fen: E8, task: { type: 'quiz', options: ['Knight', 'King', 'Pawn'], answer: 0, why: 'Knights jump to surprising squares, so they are great at attacking two things at once.' } },
   ]},
  ]},
  { id: 'L5', name: 'Grand Champion', age: '7+', color: '#7a4fd0', icon: 'q', blurb: 'Openings, endgames and playing real games.',
@@ -892,7 +930,7 @@ const KnightCamp = (() => {
     }
     const from = rnd(64), lt = light(from);
     return { from, say: `The knight is on a ${lt ? 'light' : 'dark'} square. After one jump, will it land on light or dark?`,
-      fen: board([[from, 'N']]), hl: [name(from)], task: { type: 'quiz', options: ['Light', 'Dark'], answer: lt ? 1 : 0 } };
+      fen: board([[from, 'N']]), hl: [name(from)], task: { type: 'quiz', options: ['Light', 'Dark'], answer: lt ? 1 : 0, why: 'A knight always lands on the other colour. Light goes to dark, and dark goes to light.' } };
   }
   function yesNo() {
     const from = pick([...Array(64).keys()].filter(i => jumps(i).length >= 6)), J = jumps(from), yes = Math.random() < .5;
@@ -905,7 +943,7 @@ const KnightCamp = (() => {
       to = pick(cand);
     }
     return { say: 'Look at the glowing square. Can the knight jump there in one go?', fen: board([[from, 'N']]), hl: [name(to)],
-      task: { type: 'quiz', options: ['Yes', 'No'], answer: yes ? 0 : 1 }, reveal: 'moves:' + name(from),
+      task: { type: 'quiz', options: ['Yes', 'No'], answer: yes ? 0 : 1, why: yes ? 'It can! Two steps, then one hop, makes an L to that square.' : 'That square is not an L away. A knight needs two steps one way and one step to the side.' }, reveal: 'moves:' + name(from),
       doneSay: yes ? 'Yes! Two steps and a hop gets there. Here are all its jumps.' : "Right, it can't. These are the knight's real jumps." };
   }
   function treasure(r) {
@@ -944,6 +982,54 @@ const KnightCamp = (() => {
 })();
 if (false) module.exports = KnightCamp;
 
+// ---- Chess-skill games: every round generated from real positions and checked by the engine ----
+const LearnGames = (() => {
+  const E = typeof Engine !== 'undefined' ? Engine : require('./engine.js');
+  const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)];
+  const fenOf = (pcs, turn) => { const b = new Array(64).fill(null); for (const [i, p] of pcs) b[i] = p; return E.fen({ b, turn, castle: '', ep: -1 }); };
+  function place(n, kinds, used, color) {
+    const out = [];
+    while (out.length < n) {
+      const t = pick(kinds), i = rnd(64);
+      if (used.has(i)) continue;
+      if (t === 'p' && ((i >> 3) === 0 || (i >> 3) === 7)) continue;
+      used.add(i); out.push([i, color === 'w' ? t.toUpperCase() : t]);
+    }
+    return out;
+  }
+  const attackersOf = (s, sq, by) => E.legal({ ...s, turn: by }).filter(m => m.to === sq).map(m => m.from);
+  // Which white piece can capture the glowing black piece?
+  function captureQuest() {
+    for (let t = 0; t < 500; t++) {
+      const used = new Set(), target = place(1, ['q', 'r', 'b', 'n', 'p'], used, 'b');
+      const whites = place(3 + rnd(2), ['q', 'r', 'b', 'n', 'p', 'k'], used, 'w'), extra = place(1 + rnd(2), ['p', 'n', 'b'], used, 'b');
+      const fen = fenOf([...target, ...whites, ...extra], 'w'), s = E.parse(fen), ti = target[0][0];
+      const ans = attackersOf(s, ti, 'w');
+      if (ans.length >= 1 && ans.length <= 2 && ans.length < whites.length) return { fen, target: ti, answers: ans, whites: whites.map(w => w[0]) };
+    }
+  }
+  // Tap every white piece that a black piece could capture
+  function dangerDetector() {
+    for (let t = 0; t < 500; t++) {
+      const used = new Set(), whites = place(3 + rnd(2), ['q', 'r', 'b', 'n', 'p'], used, 'w'), blacks = place(2 + rnd(2), ['q', 'r', 'b', 'n', 'p'], used, 'b');
+      const fen = fenOf([...whites, ...blacks], 'w'), s = E.parse(fen);
+      const ans = whites.map(w => w[0]).filter(i => E.attacked(s, i, 'b'));
+      if (ans.length >= 1 && ans.length <= 2) { const by = {}; ans.forEach(i => by[i] = attackersOf(s, i, 'b')); return { fen, answers: ans, by, whites: whites.map(w => w[0]) }; }
+    }
+  }
+  // Is the white king in check? If yes, which piece gives it?
+  function checkDetective(wantCheck = Math.random() < .55) {
+    for (let t = 0; t < 500; t++) {
+      const used = new Set(), king = place(1, ['k'], used, 'w'), blacks = place(1 + rnd(3), ['q', 'r', 'b', 'n', 'p'], used, 'b');
+      const fen = fenOf([...king, ...blacks], 'b'), s = E.parse(fen), k = king[0][0];
+      const att = attackersOf(s, k, 'b');
+      if (wantCheck ? att.length === 1 : att.length === 0) return { fen, king: k, check: wantCheck, attacker: att[0] ?? -1, blacks: blacks.map(b => b[0]) };
+    }
+  }
+  return { captureQuest, dangerDetector, checkDetective, attackersOf };
+})();
+if (false) module.exports = LearnGames;
+
 // ---- Friendly piece drawings (original). Colours come from CSS vars --pf/--ps/--pm; faces show when --face is 1 ----
 const PIECE_SVG = (() => {
   const st = 'fill="var(--pf)" stroke="var(--ps)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
@@ -969,118 +1055,135 @@ const PIECE_SVG = (() => {
 const HAND_SVG = `<svg viewBox="0 0 40 48" class="handsvg"><path d="M15 4.5c2 0 3.3 1.5 3.3 3.5v13l1.6-.4V17c0-1.8 1.4-3 3.1-3s3 1.3 3 3v4.5l1.4-.2v-2.8c0-1.7 1.4-2.9 3-2.9s3 1.2 3 3v3.6l1-.1c1.6 0 2.8 1.3 2.8 3v6.6c0 7-5 12.5-12.3 12.5h-2.5c-4.4 0-7.6-2-10-5.6l-6.6-10c-1-1.4-.6-3.4.8-4.3 1.4-1 3.3-.7 4.3.6l2.6 3.4V8c0-2 1.4-3.5 3.5-3.5z" fill="#fff" stroke="#1d2440" stroke-width="2.2" stroke-linejoin="round"/></svg>`;
 if (false) module.exports = { PIECE_SVG };
 
-// ---- Chess cartoons: short narrated animations. Each action runs in order:
-// fen (new scene) · hl/arrows · say (waits for voice; nowait:true keeps going) · flower (pop each move of a piece) · drag/tapmove (hand demo) · move · wait · clear
+// ---- Chess cartoons: short narrated dialogues. Each action runs in order:
+// fen (new scene) · hl/arrows · say (+ who: hoot | buddy | k q r b n p; waits for voice; nowait keeps going) · flower · drag/tapmove (hand demo) · move · wait · clear
 const F8 = p => p.includes(' ') ? p : p + ' w - - 0 1';
 const MOVIES = [
  { id: 'how', title: 'How to move a piece', piece: 'P', color: '#2f6fe4', script: [
    { fen: F8('8/8/8/8/8/8/4P3/8') },
-   { say: 'To move a piece, put your finger on it, and slide it to a new square. Like this!' },
+   { who: 'buddy', say: 'Professor Hoot, how do I make a piece move?' },
+   { who: 'hoot', say: "Easy! Put your finger on the piece. Then slide it to a new square. Watch my hand." },
    { drag: 'e2e4' },
-   { say: 'Or, tap the piece once. Little dots show where it can go. Then tap a dot!' },
+   { who: 'p', say: 'Wheee! I moved two squares!' },
+   { who: 'hoot', say: 'Or, tap the piece once. Little dots pop up to show where it can go. Then tap a dot.' },
    { tapmove: 'e4e5' },
-   { say: "That's it! Now you know how to move. Easy peasy!" } ]},
- { id: 'rook', title: 'The Rook zooms', piece: 'R', color: '#22a06b', script: [
+   { who: 'buddy', say: 'Slide it, or tap tap. I can do that!' } ]},
+ { id: 'rook', title: 'Rocky the Rook zooms', piece: 'R', color: '#22a06b', script: [
    { fen: F8('8/8/8/8/3R4/8/8/8') },
-   { say: 'This is the rook. It zooms in straight lines.' },
+   { who: 'r', say: "Hi! I'm Rocky the Rook. I look like a castle tower." },
+   { who: 'r', say: 'I zoom in straight lines. Up, down, left and right!' },
    { flower: 'd4' },
-   { say: 'Up, down, left and right, as far as it likes!', nowait: true },
-   { clear: 1, move: 'd4d8' }, { move: 'd8h8' }, { move: 'h8h1' }, { wait: 600 },
+   { who: 'buddy', say: 'Wow, Rocky, you can go really far!', nowait: true },
+   { clear: 1, move: 'd4d8' }, { move: 'd8h8' }, { move: 'h8h1' }, { wait: 500 },
    { fen: F8('8/8/3P4/8/3R4/8/8/8'), hl: ['moves:d4'] },
-   { say: "But it can't jump over anyone. See? The pawn blocks the road." } ]},
- { id: 'bishop', title: 'The Bishop slides', piece: 'B', color: '#2f7fd6', script: [
+   { who: 'r', say: "But I can't jump over anybody. See? That pawn blocks my road." },
+   { who: 'hoot', say: 'Remember: rooks go straight, and stop when something is in the way.' } ]},
+ { id: 'bishop', title: 'Bella the Bishop slides', piece: 'B', color: '#2f7fd6', script: [
    { fen: F8('8/8/8/8/3B4/8/8/8') },
-   { say: 'This is the bishop. It slides along the slanty lines.' },
+   { who: 'b', say: "Hello! I'm Bella the Bishop. I slide on the slanty lines, like a slide in the park." },
    { flower: 'd4' },
    { clear: 1, move: 'd4g7' }, { move: 'g7a1' },
-   { say: 'A bishop on a dark square stays on dark squares, forever and ever!' } ]},
- { id: 'queen', title: 'The Queen, super piece', piece: 'Q', color: '#7a4fd0', script: [
+   { who: 'buddy', say: 'Bella, you always land on dark squares!' },
+   { who: 'b', say: "That's my secret! I start on dark, so I stay on dark, forever and ever." } ]},
+ { id: 'queen', title: 'Queen Quinn, super piece', piece: 'Q', color: '#7a4fd0', script: [
    { fen: F8('8/8/8/8/3Q4/8/8/8') },
-   { say: 'Here comes the queen! She moves like a rook and a bishop together.' },
+   { who: 'q', say: "Good day! I'm Queen Quinn, the strongest piece on the board." },
+   { who: 'hoot', say: 'The queen moves like a rook and a bishop, all in one!' },
    { flower: 'd4', fast: 1 },
    { clear: 1, move: 'd4h8' }, { move: 'h8a8' }, { move: 'a8a1' },
-   { say: "She's the strongest piece. Look after her!" } ]},
- { id: 'king', title: 'The King, one step', piece: 'K', color: '#e2862b', script: [
+   { who: 'buddy', say: 'So many squares!' },
+   { who: 'q', say: 'Yes, so take good care of me. I am worth nine pawns!' } ]},
+ { id: 'king', title: 'King Kingsley, one step', piece: 'K', color: '#e2862b', script: [
    { fen: F8('8/8/8/8/3K4/8/8/8') },
-   { say: 'This is the king. He takes just one small step, any way he likes.' },
+   { who: 'k', say: "Ahem. I am King Kingsley. I'm a little slow." },
+   { who: 'k', say: 'I take just one step at a time, any way I like.' },
    { flower: 'd4' },
    { clear: 1, move: 'd4d5' }, { move: 'd5e6' }, { move: 'e6e5' },
-   { say: 'The king is the most important piece. We must always keep him safe!' } ]},
- { id: 'knight', title: 'The Knight jumps', piece: 'N', color: '#d6455d', script: [
+   { who: 'hoot', say: "The king is the most important piece. If he's trapped, the game is over. So always keep him safe!" } ]},
+ { id: 'knight', title: 'Nico the Knight jumps', piece: 'N', color: '#d6455d', script: [
    { fen: F8('8/8/8/8/3N4/8/8/8') },
-   { say: 'The knight is a horse. It jumps in an L. Watch carefully.' },
-   { hl: ['d5', 'd6'], arrows: [['d4', 'd6'], ['d6', 'e6']], say: 'One, two steps up, and one little hop to the side.' },
+   { who: 'n', say: "Neigh! I'm Nico the Knight. I'm a horse, and I jump in an L shape." },
+   { hl: ['d5', 'd6'], arrows: [['d4', 'd6'], ['d6', 'e6']], who: 'n', say: 'Watch me. One, two steps up, and one little hop to the side.' },
    { clear: 1, move: 'd4e6' },
-   { fen: F8('8/8/8/8/3N4/8/8/8'), say: 'From the middle, the knight has eight jumps, like a flower!' },
+   { fen: F8('8/8/8/8/3N4/8/8/8'), who: 'buddy', say: 'How many places can you jump, Nico?' },
+   { who: 'n', say: 'From the middle, eight! Like a flower.' },
    { flower: 'd4' },
-   { fen: F8('8/8/8/2PPP3/2PNP3/2PPP3/8/8'), say: 'And here is its superpower. It can jump right over other pieces!' },
+   { fen: F8('8/8/8/2PPP3/2PNP3/2PPP3/8/8'), who: 'n', say: "And here's my superpower. I can jump right over other pieces!" },
    { move: 'd4e6' },
-   { say: 'Hop! Every knight jump changes the square colour too.' } ]},
- { id: 'pawn', title: 'The Pawn marches', piece: 'P', color: '#2fa36b', script: [
+   { who: 'hoot', say: 'Remember: two steps, then one hop. Every knight jump is an L.' } ]},
+ { id: 'pawn', title: 'Pip the Pawn marches', piece: 'P', color: '#2fa36b', script: [
    { fen: F8('8/8/8/8/8/8/4P3/8') },
-   { say: 'Pawns march forward. On their very first move, they may jump two squares.' },
+   { who: 'p', say: "Hi! I'm Pip the Pawn. I'm small, but I'm brave!" },
+   { who: 'p', say: 'I march forward. On my very first move, I can jump two squares.' },
    { move: 'e2e4' }, { move: 'e4e5' },
-   { fen: F8('8/8/8/3p4/4P3/8/8/8'), arrows: [['e4', 'd5']], say: 'But pawns capture sideways, on the diagonal.' },
+   { fen: F8('8/8/8/3p4/4P3/8/8/8'), arrows: [['e4', 'd5']], who: 'buddy', say: 'Pip, can you catch that black pawn?' },
+   { who: 'p', say: 'Yes! I walk straight, but I capture sideways, like this.' },
    { clear: 1, move: 'e4d5' },
-   { say: 'Gobble! And remember, pawns never walk backwards.' } ]},
+   { who: 'hoot', say: 'And remember, pawns never, ever walk backwards.' } ]},
  { id: 'capture', title: 'Capturing', piece: 'R', color: '#2f5ea8', script: [
    { fen: F8('8/8/2n5/8/8/8/2R5/8'), arrows: [['c2', 'c6']] },
-   { say: "To capture, move onto the enemy's square." },
+   { who: 'buddy', say: 'What does capture mean?' },
+   { who: 'hoot', say: "To capture, you move onto the enemy's square. Watch Rocky." },
    { clear: 1, move: 'c2c6' },
-   { say: 'The knight is captured, and leaves the board. Yum!' } ]},
+   { who: 'r', say: 'Gotcha! The knight is captured, and it leaves the board.' } ]},
  { id: 'check', title: 'Check!', piece: 'K', color: '#ff6b5b', script: [
    { fen: F8('4k3/8/8/8/8/8/8/R3K3') },
-   { say: 'Watch the rook.' },
+   { who: 'hoot', say: 'Watch Rocky the Rook.' },
    { move: 'a1a8' },
-   { arrows: [['a8', 'e8']], say: 'Check! The rook is attacking the king.' },
-   { say: 'The king must escape. Run away, block the attack, or capture the attacker.' },
+   { arrows: [['a8', 'e8']], who: 'r', say: 'Check! I am attacking the black king!' },
+   { who: 'buddy', say: 'Oh no! What can the king do?' },
+   { who: 'hoot', say: 'Three things. Run away, block the attack, or capture the attacker.' },
    { clear: 1, move: 'e8e7' },
-   { say: 'Phew! The king ran away to a safe square.' } ]},
+   { who: 'k', say: 'Phew! I ran away to a safe square.' } ]},
  { id: 'castle', title: 'Castling', piece: 'K', color: '#e2862b', script: [
    { fen: '4k3/8/8/8/8/8/5PPP/4K2R w K - 0 1' },
-   { say: 'Castling is a special move to keep the king safe.' },
-   { arrows: [['e1', 'g1'], ['h1', 'f1']], say: 'The king takes two steps towards the rook, and the rook hops over him.' },
+   { who: 'k', say: "I'd like to hide somewhere safe, please." },
+   { arrows: [['e1', 'g1'], ['h1', 'f1']], who: 'hoot', say: 'Then let us castle! The king takes two steps towards the rook, and the rook hops over him.' },
    { clear: 1, move: 'e1g1' },
-   { say: 'Now the king is tucked safely in the corner!' } ]},
- { id: 'promote', title: 'Pawn becomes a Queen', piece: 'Q', color: '#ffb020', script: [
+   { who: 'k', say: 'Ahh, tucked safely in my corner, behind my pawns.' } ]},
+ { id: 'promote', title: 'Pip becomes a Queen', piece: 'Q', color: '#ffb020', script: [
    { fen: F8('8/4P3/8/8/8/8/8/8') },
-   { say: 'When a brave pawn reaches the very last row…' },
+   { who: 'p', say: 'Just one more step, and I reach the very end!' },
    { move: 'e7e8', sparkle: 1 },
-   { say: 'It turns into a queen! Magic!' } ]},
+   { who: 'buddy', say: 'Whoa! Pip turned into a queen!' },
+   { who: 'hoot', say: 'That is called promotion. Brave pawns that reach the last row become a queen.' } ]},
  { id: 'enpassant', title: 'The sneaky pawn rule', piece: 'P', color: '#8a6a00', script: [
    { fen: F8('8/3p4/8/4P3/8/8/8/8 b') },
-   { say: 'The black pawn rushes two squares, and lands right beside the white pawn.' },
+   { who: 'hoot', say: 'Watch the black pawn. It rushes two squares, and lands right beside Pip.' },
    { move: 'd7d5' },
-   { arrows: [['e5', 'd6']], say: 'Right now, white may capture it as if it moved only one square. This is called en passant.' },
+   { arrows: [['e5', 'd6']], who: 'p', say: 'Not so fast! I can capture it as if it only moved one square.' },
    { clear: 1, move: 'e5d6' },
-   { say: 'Sneaky! You can only do it straight away, on the very next move.' } ]},
+   { who: 'hoot', say: 'This sneaky rule is called en passant. You can only do it straight away, on the very next move.' } ]},
  { id: 'mate', title: 'Checkmate!', piece: 'R', color: '#d6455d', script: [
    { fen: F8('6k1/5ppp/8/8/8/8/8/R5K1') },
-   { say: 'The black king is hiding behind his own pawns.' },
+   { who: 'hoot', say: 'The black king is hiding behind his own pawns. Can you see the danger?' },
    { move: 'a1a8' },
-   { arrows: [['a8', 'g8']], hl: ['g8'], say: "Check! And the king can't escape anywhere. That's checkmate. White wins!" } ]},
+   { arrows: [['a8', 'g8']], hl: ['g8'], who: 'r', say: 'Check! And the king has nowhere to run.' },
+   { who: 'hoot', say: "That's checkmate. White wins the game!" } ]},
  { id: 'stalemate', title: 'Stalemate is a tie', piece: 'Q', color: '#5c6688', script: [
    { fen: F8('k7/8/1K6/8/8/8/8/2Q5') },
-   { say: 'White is winning. But watch out!' },
+   { who: 'buddy', say: "White is winning! Let's trap the king." },
    { move: 'c1c7' },
-   { hl: ['a7', 'b7', 'b8'], say: "Now black is not in check, but has no move at all. That's stalemate, and the game is a tie. Oops! Always leave the king a little room." } ]},
+   { hl: ['a7', 'b7', 'b8'], who: 'hoot', say: "Oh dear. Black is not in check, but has no move at all. That's stalemate, and the game is a tie." },
+   { who: 'q', say: 'Oops! Next time I will leave the king a little room.' } ]},
  { id: 'fork', title: 'The Fork', piece: 'N', color: '#22a06b', script: [
    { fen: F8('r3k3/8/8/3N4/8/8/8/4K3') },
-   { say: 'A fork means attacking two things at once. Watch the knight.' },
+   { who: 'hoot', say: 'A fork means attacking two things at once. Watch Nico.' },
    { move: 'd5c7' },
-   { arrows: [['c7', 'e8'], ['c7', 'a8']], say: 'Check, and attacking the rook too!' },
+   { arrows: [['c7', 'e8'], ['c7', 'a8']], who: 'n', say: 'Check! And I am attacking the rook too!' },
    { clear: 1, move: 'e8d7' },
    { move: 'c7a8' },
-   { say: 'The king had to move, so the knight wins the rook!' } ]},
+   { who: 'buddy', say: 'The king had to move, so Nico won the rook!' } ]},
  { id: 'trap', title: 'The four-move trap', piece: 'Q', color: '#7a4fd0', script: [
    { fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1' },
-   { say: 'Some players try a sneaky trap. Watch the white queen and bishop.', nowait: true },
+   { who: 'hoot', say: 'Some players try a sneaky trap. Watch the white queen and bishop.', nowait: true },
    { move: 'e2e4' }, { move: 'e7e5' }, { move: 'f1c4' }, { move: 'b8c6' }, { move: 'd1h5' }, { wait: 500 },
-   { arrows: [['h5', 'f7'], ['c4', 'f7']], say: 'Both are aiming at the little pawn on f7!' },
+   { arrows: [['h5', 'f7'], ['c4', 'f7']], who: 'buddy', say: 'They are both aiming at the little pawn on f7!' },
    { clear: 1, move: 'g8f6' },
-   { say: 'Black forgot to look…' },
+   { who: 'hoot', say: 'Black forgot to look…' },
    { move: 'h5f7' },
-   { hl: ['e8'], say: "Checkmate! So always protect f7. For example, move a pawn to g6 to block the queen." } ]},
+   { hl: ['e8'], who: 'q', say: 'Checkmate!' },
+   { who: 'hoot', say: 'So always protect f7. For example, move a pawn to g6 to block the queen.' } ]},
 ];
 if (false) module.exports = { MOVIES };
 
@@ -1214,7 +1317,7 @@ function notePiece(p, ok) { if (!p) return; p = p.toLowerCase(); const c = P.pc[
 function weakPiece() { let w = null; for (const [p, c] of Object.entries(P.pc)) { const t = c.ok + c.err, acc = t ? c.ok / t : 1; if (t >= 5 && acc < .7 && (!w || acc < w.acc)) w = { p, acc, t }; } return w; }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(P)); } catch (e) {} renderTop(); };
 const kid = () => P.name || 'friend';
-const nameIt = t => t.replace(/\{name\}/g, kid());
+const nameIt = t => t.replace(/\{name\}/g, kid()).replace(/\{buddy\}/g, () => ((typeof Art !== 'undefined' && Art.ANIMALS.find(a => a.id === P.buddy)) || { name: 'your buddy' }).name);
 
 function activity(kind, xp = 0, coins = 0) {
   const t = today();
@@ -1251,7 +1354,7 @@ function speak(text, onend) {
   } catch (e) { done(); }
 }
 let movieTok = 0;
-function speakP(text) { return new Promise(r => { let d = false; const fin = () => { if (!d) { d = true; r(); } }; speak(text, fin); setTimeout(fin, 2500 + text.length * 95 / P.rate); }); }
+function speakP(text, who) { return new Promise(r => { let d = false; const fin = () => { if (!d) { d = true; r(); } }; speak(text, fin, who); setTimeout(fin, 2500 + text.length * 95 / P.rate); }); }
 function owlMood(m) { $$('.owl').forEach(o => { o.classList.remove('happy', 'sad'); void o.getBoundingClientRect(); o.classList.add(m); setTimeout(() => o.classList.remove(m), 1300); }); }
 const hush = () => { speakTok++; movieTok++; try { synth && synth.cancel(); } catch (e) {} setOwl(false); };
 
@@ -1466,7 +1569,7 @@ async function playScript(B, script, cap) {
     if (a.hl) B.hl = expand(a.hl, B.s);
     if (a.arrows) B.arrows = a.arrows.map(([x, y]) => [E.sqIdx(x), E.sqIdx(y)]);
     B.render();
-    if (a.say) { cap(nameIt(a.say)); const p = speakP(nameIt(a.say)); if (!a.nowait) await p; }
+    if (a.say) { cap(nameIt(a.say), a.who); const p = speakP(nameIt(a.say), a.who); if (!a.nowait) await p; }
     if (!alive()) return false;
     if (a.flower) {
       const i = E.sqIdx(a.flower), t = E.legal({ ...B.s, turn: E.colorOf(B.s.b[i]) }, i).map(m => m.to);
@@ -1533,6 +1636,7 @@ function route() {
   main.innerHTML = ''; scrollTo(0, 0);
   if (GATED.includes(r) && Date.now() > parentUntil) gate(VIEWS[r]); else VIEWS[r]();
   if (pendingSay) { speak(pendingSay); pendingSay = ''; }
+  if (!reduced()) try { main.animate([{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, easing: 'ease-out' }); } catch (e) {}
 }
 let pendingSay = '', parentUntil = 0;
 function gate(view) {
@@ -1671,7 +1775,7 @@ async function setupMovie(st) {
   $('#dots').innerHTML = R.steps.map((_, i) => `<i class="${i < R.step ? 'on' : i === R.step ? 'cur' : ''}"></i>`).join('');
   $('#next').textContent = R.step === R.steps.length - 1 ? 'Finish' : 'Next';
   status(`Watching: ${mv.title}`);
-  const ok = await playScript(B, mv.script, t => { const e = $('#say'); e && (e.textContent = t); });
+  const ok = await playScript(B, mv.script, (t, who) => sayCap(t, who));
   if (!ok || !R || cur() !== st) return;
   R.solved = true; R.s = B.s; $('#next').disabled = false; $('#next').classList.add('pulse');
   status('Tap Next, or Watch again.');
@@ -1682,6 +1786,7 @@ function markDanger() {
 }
 function success(msg) {
   notePiece(R.focus, R.stepMist === 0);
+  if (R.kind === 'review' && R.first) { P.review = P.review.filter(x => x.key !== cur().key); R.cleared++; save(); }
   if (cur().reveal) { R.board.hl = expand([cur().reveal], R.s); }
   msg = msg || (cur().doneSay ? nameIt(cur().doneSay) : null);
   R.solved = true; R.board.mode = 'none'; R.board.clearSel(); R.board.hint = -1; R.board.render();
@@ -1695,13 +1800,13 @@ function success(msg) {
   status(msg || 'Great job! Press Next.');
   $('#next').disabled = false; $('#next').focus();
 }
-function wrong(piece) {
-  if (R.stepMist === 0) notePiece(piece || R.focus, false);
+function wrong(piece, why) {
+  if (R.stepMist === 0) { notePiece(piece || R.focus, false); noteReview(); }
   R.stepMist++; R.mist++; R.first = false; SFX.bad(); owlMood('sad');
-  speak(pick(OOPS));
-  if (R.stepMist >= 2) showHint(R.stepMist >= 3);
+  const txt = why && why.text; speak(txt || pick(OOPS)); if (txt) whyBox(txt);
+  if (R.stepMist >= 2) showHint(R.stepMist >= 3, !!txt);
 }
-function showHint(strong) {
+function showHint(strong, quiet) {
   const t = cur().task, B = R.board;
   if (!t || R.solved) return;
   if (t.type === 'tap') { B.hint = R.targets.find(x => !R.found.includes(x)); }
@@ -1713,7 +1818,7 @@ function showHint(strong) {
   }
   if (t.type === 'tap' && strong && B.hint >= 0) B.hand(B.hint);
   B.render();
-  speak(strong ? 'Watch my hand, and follow the orange arrow.' : 'Here is a clue. Look at the glowing square.');
+  if (!quiet) speak(strong ? 'Watch my hand, and follow the orange arrow.' : 'Here is a clue. Look at the glowing square.');
 }
 function stepTap(i) {
   if (R.solved) return;
@@ -1722,13 +1827,14 @@ function stepTap(i) {
     if (!R.found.includes(i)) { R.found.push(i); B.marks[i] = 'good'; SFX.star(); B.hint = -1; B.render(); }
     if (!t.all || R.found.length === R.targets.length) success(); else status(`${R.found.length} of ${R.targets.length} found. Keep going!`);
   } else {
-    B.marks[i] = 'bad'; B.render(); setTimeout(() => { if (B.marks[i] === 'bad') { delete B.marks[i]; B.render(); } }, 700); wrong();
+    B.marks[i] = 'bad'; B.render(); setTimeout(() => { if (B.marks[i] === 'bad') { delete B.marks[i]; B.render(); } }, 700); wrong(null, explainTap(i));
   }
 }
 function quizPick(i, btn) {
   if (R.solved) return;
-  if (i === cur().task.answer) { btn.classList.add('good'); success(); }
-  else { btn.classList.add('bad'); wrong(); }
+  const why = cur().task.why;
+  if (i === cur().task.answer) { btn.classList.add('good'); success(why && !cur().doneSay ? pick(['Yes!', 'Right!', 'Well done!']) + ' ' + why : undefined); }
+  else { btn.classList.add('bad'); wrong(null, why ? { text: 'Not quite. ' + why } : null); }
 }
 function applyMove(m) {
   const B = R.board;
@@ -1758,7 +1864,7 @@ function stepMove(m, st0) {
     setTimeout(async () => { const rep = E.bestMove(R.s, 5); if (rep) { await R.board.slideMove(rep, 420); applyMove(rep); } R.busy = false; speak(pick(['Good! Now finish it off.', 'Nice! Keep going.', "Great. What's next?"])); status('Your move. Finish it!'); }, 750);
     return;
   }
-  B.render(); wrong(m.piece);
+  showWrong(m);
 }
 function nextStep() {
   if (R.step < R.steps.length - 1) { R.step++; setupStep(); return; }
@@ -1767,6 +1873,12 @@ function nextStep() {
 function finishRun() {
   hush();
   const stars = R.mist === 0 ? 3 : R.mist <= 2 ? 2 : 1;
+  if (R.kind === 'review') {
+    activity(null, 5 + 5 * R.cleared, R.cleared);
+    const left = P.review.length;
+    modal(`${dance()}<h2>Practice done!</h2>${starRow(stars)}<p>You remembered <b>${R.cleared}</b> thing${R.cleared === 1 ? '' : 's'}.${left ? ` ${left} left to practise another time.` : ' Your practice corner is empty. Brilliant!'}</p><button class="primary" id="m1">Home</button>`, () => $('#m1').onclick = () => { closeModal(); go('home'); });
+    speak(left ? `Well done! You remembered ${R.cleared}. We will practise the rest another day.` : 'Wow! You remembered everything!'); return;
+  }
   if (R.kind === 'camp') {
     const st = KnightCamp.STAGES[R.k], prev = P.kc[st.id] || 0;
     P.kc[st.id] = Math.max(prev, stars); activity(null, 8 + 6 * stars, 2 * stars);
@@ -1800,13 +1912,13 @@ function finishRun() {
   const knightTip = les.id === 'knight' && stars < 3;
   const chest = !prev.stars || (passed && !prev.passed);
   modal(`${stars >= 2 || passed ? dance() : ''}<h2>${R.kind === 'test' ? (passed ? 'Castle conquered!' : 'Nice try!') : 'Lesson complete!'}</h2>${starRow(stars)}${knightTip ? '<p><b>The knight is tricky!</b> Knight Camp has fun extra practice.</p><button class="sun" id="m5" style="margin-bottom:10px">Go to Knight Camp</button>' : ''}
-    ${R.kind === 'test' ? `<div class="big">${score}<small style="font-size:22px">/100</small></div><p>${passed ? '<b>Eligible for the next level.</b>' : 'Score 50 or more to pass.'}</p>` : `<p>${esc(les.title)}</p>`}
+    ${R.kind === 'test' ? `<div class="big">${score}<small style="font-size:22px">/100</small></div><p>${passed ? '<b>Eligible for the next level.</b>' : 'Score 50 or more to pass.'}</p>` : (RECAP[les.id] ? `<div class="recap"><b>Remember!</b><span>${esc(RECAP[les.id])}</span></div>` : `<p>${esc(les.title)}</p>`)}
     <div class="row" style="justify-content:center">${chestBtn(chest)}${passed ? '<button class="sun" id="m3">See certificate</button>' : ''}${nk ? '<button class="primary" id="m1">Next lesson</button>' : ''}<button id="m2">Back to path</button>${R.kind === 'test' && !passed ? '<button id="m4">Try again</button>' : ''}</div>`, () => {
     const b = (id, f) => { const e = $('#' + id); e && (e.onclick = () => { closeModal(); f(); }); };
     b('m1', () => startLesson(nk[0], nk[1])); b('m2', () => go('learn')); b('m5', () => go('knight')); b('m3', () => go('certificates')); b('m4', () => startLesson(R.li, R.ki)); bindChest(chest, passed ? 'You conquered the castle!' : 'Lesson complete!', () => go('learn'));
   });
   if (stars === 3 || passed) SFX.win();
-  speak(knightTip ? msg + ' The knight is tricky, so I made a Knight Camp just for practising it!' : msg);
+  speak((knightTip ? msg + ' The knight is tricky, so I made a Knight Camp just for practising it!' : msg) + (RECAP[les.id] && R.kind !== 'test' ? ' Remember! ' + RECAP[les.id] : ''));
 }
 
 // ---------- Knight Camp ----------
@@ -1860,7 +1972,7 @@ function playMovie(i) {
   $('#again').onclick = () => playMovie(i);
   $('#nextm').onclick = () => playMovie(nx);
   status('Playing…');
-  playScript(B, mv.script, t => { const e = $('#say'); e && (e.textContent = t); }).then(ok => {
+  playScript(B, mv.script, (t, who) => sayCap(t, who)).then(ok => {
     if (!ok) return;
     status('The end! Watch again, or try the next one.'); $('#nextm').classList.add('pulse'); owlMood('happy');
     if (!P.watched[mv.id]) { P.watched[mv.id] = 1; activity(null, 5, 1); }
@@ -2130,7 +2242,11 @@ VIEWS.settings = () => {
    <label>Voice<select id="vsel"><option value="">Best available</option>${voices.map(v => `<option value="${esc(v.voiceURI)}" ${P.voiceURI === v.voiceURI ? 'selected' : ''}>${esc(v.name)} (${esc(v.lang)})</option>`).join('')}</select></label>
    <label style="display:block;margin-top:10px">Speed <input type="range" id="rate" min="0.7" max="1.2" step="0.05" value="${P.rate}" style="min-height:auto"></label>
    <div class="row" style="margin-top:10px"><button id="vtest">${ic('speak')} Test voice</button><label class="row"><input type="checkbox" id="sfx" ${P.sfx ? 'checked' : ''} style="width:auto;min-height:auto"> Sound effects</label></div>
-   <p class="mute" style="font-size:13px">Voices come from this device. Voices named "Natural" or "Neural" sound the most human.</p></div>
+   <p class="mute" style="font-size:13px">Now using: <b id="vnow"></b>. Each character speaks with their own voice and pitch.</p>
+   <details class="mute" style="font-size:14px"><summary><b>Get a more natural voice (free)</b></summary>
+   <p><b>iPhone / iPad:</b> Settings → Accessibility → Spoken Content → Voices → English → download an <b>Enhanced</b> or <b>Premium</b> voice (for example Ava or Evan).<br>
+   <b>Android:</b> Settings → Accessibility → Text-to-speech → Google, then install voice data and pick a natural voice.<br>
+   <b>Windows:</b> open the app in <b>Microsoft Edge</b>, which has very natural "Online (Natural)" voices.<br>Then reopen Little Knights; it picks the best voice by itself.</p></details></div>
   <div class="card"><h3>For parents and coaches</h3><label class="row" style="margin:8px 0"><input type="checkbox" id="ua" ${P.unlockAll ? 'checked' : ''} style="width:auto;min-height:auto"> Unlock all levels (for children who already know the basics)</label>
    <label class="row" style="margin:8px 0"><input type="checkbox" id="faces" ${P.faces ? 'checked' : ''} style="width:auto;min-height:auto"> Friendly faces on the chess pieces</label>
    <button id="reset" style="background:var(--coral);color:#fff">Reset all progress</button></div>
@@ -2146,6 +2262,7 @@ VIEWS.settings = () => {
   $('#rate').onchange = e => { P.rate = +e.target.value; save(); };
   $('#sfx').onchange = e => { P.sfx = e.target.checked; save(); };
   $('#vtest').onclick = () => speak(`Hello ${kid()}! I'm Professor Hoot. Ready to play some chess?`);
+  { const v = bestVoice(); $('#vnow').textContent = v ? v.name : 'no voice found on this device'; }
   $('#ua').onchange = e => { P.unlockAll = e.target.checked; save(); };
   $('#faces').onchange = e => { P.faces = e.target.checked; save(); };
   $('#bkcopy').onclick = async () => {
@@ -2188,7 +2305,7 @@ function onboard() {
 }
 // ================= v3 "Adventure": buddies, map, chests, stickers, arcade, bot faces, music =================
 // (inserted inside the app block, so it shares $, P, save, speak, Board, glyph, modal, VIEWS...)
-for (const [k, v] of Object.entries({ buddy: 'fox', hat: 'none', hats: ['none'], stickers: {}, music: false, chestDay: '', arcade: {} })) if (P[k] === undefined) P[k] = JSON.parse(JSON.stringify(v));
+for (const [k, v] of Object.entries({ buddy: 'fox', hat: 'none', hats: ['none'], stickers: {}, music: true, chestDay: '', arcade: {} })) if (P[k] === undefined) P[k] = JSON.parse(JSON.stringify(v));
 const me = (cls = '') => Art.buddy(P.buddy, P.hat, cls);
 const dance = () => `<div class="dancer">${me('dance')}</div>`;
 const BOT_ANIMAL = { 1: 'panda', 2: 'bunny', 3: 'cat', 4: 'fox', 5: 'bear', 6: 'owl' };
@@ -2324,12 +2441,16 @@ VIEWS.games = () => {
     ['pop', 'Piece Pop', 'Tap the right pieces as they pop up!', '#ff6b5b', glyph('N'), P.arcade.pop ? 'Best ' + P.arcade.pop : 'New!'],
     ['memory', 'Memory Match', 'Flip cards and find the pairs.', '#7a4fd0', glyph('Q'), P.arcade.memory ? 'Best ' + P.arcade.memory + ' tries' : 'New!'],
     ['race', 'Pawn Race', 'Pawns only! First to the other side wins.', '#22a06b', glyph('P'), P.arcade.race ? P.arcade.race + ' wins' : 'New!']].map(card).join('')}</div>
+  <h2 style="margin:22px 0 12px">Chess skills</h2><div class="ggrid">${[
+    ['capq', 'Capture Quest', 'Which piece can capture? Think like a chess player!', '#2f5ea8', glyph('R'), P.arcade.capture ? 'Best ' + P.arcade.capture + '/8' : 'New!'],
+    ['danger', 'Danger Detector', 'Spot the pieces that could be captured.', '#d6455d', glyph('K'), P.arcade.danger ? 'Best ' + P.arcade.danger + '/8' : 'New!'],
+    ['checkd', 'Check Detective', 'Is the king in check? Who is attacking?', '#7a4fd0', glyph('N'), P.arcade.check ? 'Best ' + P.arcade.check + '/8' : 'New!']].map(card).join('')}</div>
   <h2 style="margin:22px 0 12px">Training</h2><div class="ggrid">${[
     ['knight', 'Knight Camp', 'Master the tricky knight.', '#2fa36b', glyph('N'), ''],
     ['sq', 'Square Finder', 'Find squares by name, fast!', '#2f6fe4', glyph('R'), 'Best ' + P.sqBest],
     ['hunt', 'Star Hunt', 'Collect stars in the fewest moves.', '#e2862b', '<span class="bigstar">★</span>', ''],
     ['val', 'Piece Points', 'Which piece is worth more?', '#c99400', glyph('B'), '']].map(card).join('')}</div>`;
-  $$('[data-g]', main).forEach(b => b.onclick = () => ({ knight: () => go('knight'), sq: squareFinder, hunt: starHunt, val: piecePoints, pop: piecePop, memory: memoryMatch, race: pawnRace })[b.dataset.g]());
+  $$('[data-g]', main).forEach(b => b.onclick = () => ({ knight: () => go('knight'), sq: squareFinder, hunt: starHunt, val: piecePoints, pop: piecePop, memory: memoryMatch, race: pawnRace, capq: () => learnGame('capture'), danger: () => learnGame('danger'), checkd: () => learnGame('check') })[b.dataset.g]());
 };
 function arcadeShell(title, body) {
   document.body.classList.add('focus');
@@ -2520,6 +2641,316 @@ async function shareApp() {
   try { await navigator.clipboard.writeText(`${text} ${url}`); toast('Link copied! Paste it to other parents.'); } catch (e) { modal(`<h2>Share Little Knights</h2><p>Send this link to other parents:</p><input value="${esc(url)}" readonly onclick="this.select()"><button class="primary" id="m1" style="margin-top:12px">Done</button>`, () => $('#m1').onclick = closeModal); }
 }
 addEventListener('beforeinstallprompt', () => { const g = $('#ibgo'); if (g) g.textContent = 'Install app'; });
+
+// ================= v4: natural voices + cast, explain mistakes, review, chess-skill games, music, polish =================
+// (inserted inside the app block after fun.js)
+if (!P.review) P.review = [];
+
+// ---------- the cast: every character has a name and a voice ----------
+const CAST = {
+  hoot: { name: 'Professor Hoot', pitch: 1.0, rate: 0.95, pref: 0, hi: "Hello! I'm Professor Hoot, your chess coach. I love teaching chess!" },
+  buddy: { name: '{buddy}', pitch: 1.4, rate: 1.03, pref: 1, hi: "Hi {name}! I'm {buddy}, your chess buddy. Let's learn together!" },
+  r: { name: 'Rocky the Rook', pitch: 0.8, rate: 0.95, pref: 2, hi: "I'm Rocky the Rook! I zoom in straight lines: up, down, left and right." },
+  b: { name: 'Bella the Bishop', pitch: 1.25, rate: 0.98, pref: 1, hi: "I'm Bella the Bishop. I slide on slanty lines, and I never change colour." },
+  q: { name: 'Queen Quinn', pitch: 1.12, rate: 0.92, pref: 1, hi: "I'm Queen Quinn, the strongest piece. I go straight and slanty!" },
+  k: { name: 'King Kingsley', pitch: 0.72, rate: 0.88, pref: 2, hi: "I am King Kingsley. I take one step at a time. Please keep me safe!" },
+  n: { name: 'Nico the Knight', pitch: 1.3, rate: 1.05, pref: 2, hi: "Neigh! I'm Nico the Knight. I jump in an L, right over other pieces!" },
+  p: { name: 'Pip the Pawn', pitch: 1.6, rate: 1.05, pref: 1, hi: "I'm Pip the Pawn! I'm small but brave. One day I'll become a queen!" },
+};
+const castName = w => nameIt((CAST[w] || CAST.hoot).name);
+const castFace = w => w === 'hoot' ? OWL.replace('class="owl"', 'class="owl mini"') : w === 'buddy' ? me() : glyph(w.toUpperCase());
+const PN2 = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
+const SQ = i => E.sqName(i).toUpperCase();
+
+// ---------- Voice 2.0: best natural voice on this device, sentence pacing, a voice per character ----------
+const NOVELTY = /albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|grandma|grandpa|rocko|shelley|eddy|flo|reed|sandy/i;
+function vscore(v) {
+  const n = v.name; if (NOVELTY.test(n)) return -999;
+  let s = 0;
+  if (/natural|neural/i.test(n)) s += 120; if (/online/i.test(n)) s += 30; if (/premium|enhanced|siri/i.test(n)) s += 100;
+  if (/google uk english female/i.test(n)) s += 70; else if (/google us english/i.test(n)) s += 60;
+  if (/samantha|karen|moira|tessa|serena|daniel|aria|jenny|libby|sonia|ava|emma|michelle|natasha|clara|sara|maisie/i.test(n)) s += 40;
+  if (/en[-_](GB|US|AU|IE|NZ)/i.test(v.lang)) s += 10;
+  return s;
+}
+const rankedVoices = () => voices.filter(v => vscore(v) > -999).sort((a, b) => vscore(b) - vscore(a));
+bestVoice = () => (P.voiceURI && voices.find(v => v.voiceURI === P.voiceURI)) || rankedVoices()[0] || voices[0];
+const sayable = t => t.replace(/\b([a-h])([1-8])\b/gi, (m, f, r) => f.toUpperCase() + ' ' + r).replace(/…/g, '...').replace(/\bf7\b/gi, 'F 7');
+function setTalk(who) {
+  $$('.owl').forEach(o => o.classList.toggle('talking', who === 'hoot'));
+  $$('.spk').forEach(o => o.classList.toggle('talking', !!who && who !== 'hoot'));
+}
+let MG = null;
+const duck = on => { try { MG && MG.gain.setTargetAtTime(on ? .12 : .5, AC.currentTime, .25); } catch (e) {} };
+speak = function (text, onend, who = 'hoot') {
+  const tok = ++speakTok, c = CAST[who] || CAST.hoot;
+  const done = () => { if (tok !== speakTok) return; setTalk(null); duck(false); onend && onend(); };
+  setTalk(who);
+  if (!P.voiceOn || !synth) { setTimeout(done, Math.min(2600, 45 * text.length)); return; }
+  try { synth.cancel(); } catch (e) {}
+  const rv = rankedVoices(), v = who === 'hoot' ? bestVoice() : (rv[Math.min(c.pref, rv.length - 1)] || bestVoice());
+  const parts = sayable(text).match(/[^.!?]+[.!?]*\s*/g) || [text];
+  let i = 0; duck(true);
+  const next = () => {
+    if (tok !== speakTok) return;
+    if (i >= parts.length) return done();
+    const part = parts[i++].trim(); if (!part) return next();
+    const q = /\?$/.test(part), ex = /!$/.test(part);
+    try {
+      const u = new SpeechSynthesisUtterance(part);
+      if (v) { u.voice = v; u.lang = v.lang; }
+      u.rate = Math.max(.6, Math.min(1.3, P.rate * c.rate * (ex ? 1.04 : 1)));
+      u.pitch = Math.max(.1, Math.min(2, c.pitch * (q ? 1.08 : ex ? 1.05 : 1)));
+      let fired = false; const go = () => { if (fired) return; fired = true; setTimeout(next, q ? 280 : /[.!]$/.test(part) ? 180 : 60); };
+      u.onend = go; u.onerror = go; synth.speak(u);
+      setTimeout(go, 1800 + part.length * 120 / u.rate);
+    } catch (e) { done(); }
+  };
+  next();
+};
+function sayCap(t, who) {
+  const e = $('#say'); if (e) e.textContent = t;
+  const ch = $('.chalk'); if (!ch) return;
+  let s = $('.spk', ch);
+  if (!who) { s && s.remove(); return; }
+  if (!s) { s = document.createElement('div'); s.className = 'spk'; ch.prepend(s); }
+  s.innerHTML = `<span class="spkface">${castFace(who)}</span><b>${esc(castName(who))}</b>`;
+}
+
+// ---------- light music: gentle tunes, quieter while anyone talks ----------
+music = function (on) {
+  if (!on) { clearInterval(MUS); MUS = null; return; }
+  if (MUS) return;
+  try {
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)();
+    if (!MG) {
+      MG = AC.createGain(); MG.gain.value = .5;
+      const dl = AC.createDelay(), fb = AC.createGain(), wet = AC.createGain();
+      dl.delayTime.value = .34; fb.gain.value = .3; wet.gain.value = .35;
+      MG.connect(AC.destination); MG.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(AC.destination);
+    }
+    const N = { C3: 131, F2: 87, G2: 98, A2: 110, C5: 523, D5: 587, E5: 659, G5: 784, A5: 880, C6: 1047, D6: 1175 };
+    const SONGS = {
+      calm: { mel: 'E5 G5 A5 G5 E5 D5 C5 - D5 E5 G5 E5 D5 - C5 - E5 G5 C6 A5 G5 E5 D5 - E5 D5 C5 D5 E5 - - -', bass: 'C3 A2 F2 G2' },
+      play: { mel: 'C5 E5 G5 E5 A5 G5 E5 G5 D5 G5 A5 G5 E5 D5 C5 - C6 A5 G5 E5 G5 A5 G5 E5 D5 E5 G5 D6 C6 - - -', bass: 'C3 F2 G2 C3' },
+    };
+    let i = 0;
+    MUS = setInterval(() => {
+      if (!P.music || document.hidden) return;
+      const song = /games|play|knight/.test(location.hash) ? SONGS.play : SONGS.calm, mel = song.mel.split(' '), bass = song.bass.split(' ');
+      const t = AC.currentTime, note = (f, g, d, type) => { const o = AC.createOscillator(), gn = AC.createGain(); o.type = type; o.frequency.value = f; gn.gain.setValueAtTime(0, t); gn.gain.linearRampToValueAtTime(g, t + .02); gn.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(gn).connect(MG); o.start(t); o.stop(t + d + .05); };
+      const m = mel[i % mel.length]; if (m !== '-') note(N[m], .022, .55, 'triangle');
+      if (i % 8 === 0) { const b = N[bass[(i / 8) % bass.length]]; note(b, .05, 1.9, 'sine'); note(b * 2.52, .012, 1.9, 'sine'); }
+      i++;
+    }, 300);
+  } catch (e) {}
+};
+
+// ---------- explain mistakes so they stick ----------
+function blockedBy(s, from, to) {
+  const fr = from >> 3, ff = from & 7, tr = to >> 3, tf = to & 7, dr = Math.sign(tr - fr), df = Math.sign(tf - ff);
+  let r = fr + dr, f = ff + df;
+  while (r !== tr || f !== tf) { const i = r * 8 + f; if (s.b[i]) return i; r += dr; f += df; }
+  return -1;
+}
+function whyNotReach(s, from, to) {
+  const p = s.b[from]; if (!p) return null;
+  const t = p.toLowerCase(), adr = Math.abs((to >> 3) - (from >> 3)), adf = Math.abs((to & 7) - (from & 7));
+  const who = (CAST[t] || {}).name || 'That piece', first = who.split(' ')[0];
+  if (s.b[to] && E.colorOf(s.b[to]) === E.colorOf(p)) return `A friend is standing on ${SQ(to)}. You can't land on your own piece.`;
+  if (t === 'n') return adr + adf === 3 && adr && adf ? `${first} is blocked there.` : `From ${SQ(from)} to ${SQ(to)} is ${adr} up or down and ${adf} across. ${first} the Knight always jumps 2 and 1, like an L.`;
+  if (t === 'k') return `${first} takes just one step, and ${SQ(to)} is too far away.`;
+  if (t === 'p') return `${first} only walks forward, and captures one square diagonally forward.`;
+  const straight = !adr || !adf, diag = adr === adf;
+  if (t === 'r' && !straight) return `${SQ(to)} is not in a straight line from ${first}. Rooks only go up, down, left and right.`;
+  if (t === 'b' && !diag) return `${SQ(to)} is not on a slanty line from ${first}.` + ((((from >> 3) + (from & 7)) % 2) !== (((to >> 3) + (to & 7)) % 2) ? ' And a bishop never changes colour!' : '');
+  if (t === 'q' && !straight && !diag) return `${SQ(to)} is not in a straight or slanty line from the queen.`;
+  const bl = blockedBy(s, from, to);
+  if (bl >= 0) return `The ${PN2[s.b[bl].toLowerCase()]} on ${SQ(bl)} is in the way. Only knights can jump over pieces.`;
+  return null;
+}
+function flashCoords(sq) {
+  const B = R.board, f = sq & 7, r = sq >> 3, m = {};
+  for (let k = 0; k < 8; k++) { m[r * 8 + k] = 'rowhl'; m[k * 8 + f] = 'colhl'; }
+  m[sq] = 'target'; B.marks = { ...m, ...Object.fromEntries(R.found.map(x => [x, 'good'])) }; B.render();
+  setTimeout(() => { B.marks = Object.fromEntries(R.found.map(x => [x, 'good'])); B.render(); }, 2600);
+}
+function explainTap(i) {
+  const t = cur().task;
+  if (typeof t.targets === 'string') {
+    const from = E.sqIdx(t.targets.slice(6)), s = { ...R.s, turn: E.colorOf(R.s.b[from]) };
+    return { text: whyNotReach(s, from, i) || 'Not that square. Think about how this piece moves.' };
+  }
+  const want = R.targets.find(x => !R.found.includes(x)); if (want == null) return null;
+  flashCoords(want);
+  return { text: `That's ${SQ(i)}. Let me show you ${SQ(want)}: find the letter ${E.sqName(want)[0].toUpperCase()} at the bottom, then climb up to row ${E.sqName(want)[1]}.` };
+}
+function explainMove(s, m, goal, n) {
+  const after = E.make(s, m), [kind, arg] = goal.split(':'), mine = PN2[m.piece.toLowerCase()];
+  const replies = E.legal(after), takeBack = replies.find(r => r.to === m.to);
+  if (kind === 'mate') {
+    if (E.inCheck(after)) {
+      const esc_ = replies.find(r => r.piece.toLowerCase() === 'k') || replies[0];
+      if (esc_) return esc_.piece.toLowerCase() === 'k'
+        ? { text: `Good, that's check! But watch: the king can escape to ${SQ(esc_.to)}. For checkmate, the king must have nowhere to go.`, reply: esc_ }
+        : { text: `That's check, but black can ${esc_.cap ? 'capture your ' + mine : 'block it'}. For checkmate there must be no way out at all.`, reply: esc_ };
+    }
+    return { text: takeBack ? `Careful! Watch: your ${mine} can be captured there. Checkmate always starts with a check on the king.` : `That move doesn't attack the king. Checkmate always starts with check. Which piece can aim at the king?`, reply: takeBack };
+  }
+  if (kind === 'check') return { text: 'That piece is not aiming at the king. Find a move where your piece looks straight at the king.', reply: takeBack };
+  if (kind === 'capture') {
+    const want = arg.split('').map(c => PN2[c]).join(' or ');
+    if (m.cap && !arg.includes(m.cap.toLowerCase())) return { text: `You took a ${PN2[m.cap.toLowerCase()]}, but the ${want} is worth more. Always look for the biggest prize!`, reply: takeBack };
+    if (takeBack) return { text: `Oh no! Watch: the ${PN2[takeBack.piece.toLowerCase()]} can capture your ${mine} there. Find a safer way to win the ${want}.`, reply: takeBack };
+    return { text: n > 1 ? 'Not quite. Look for a move that gives check and attacks something at the same time.' : `That doesn't win the ${want}. Which piece can reach it?` };
+  }
+  if (kind === 'promote') return { text: 'Push the pawn all the way to the last row!' };
+  return { text: (cur().task && cur().task.why) || 'Not this time. Listen to the clue again, and try once more.', reply: takeBack };
+}
+async function showWrong(m) {
+  const t = cur().task, B = R.board, ex = explainMove(R.s, m, t.goal, R.nLeft);
+  R.busy = true;
+  const after = E.make(R.s, m); B.s = after; B.last = [m.from, m.to]; B.render();
+  wrong(m.piece, ex);
+  if (ex.reply) { await sleep(900); await B.slideMove(ex.reply, 420); B.s = E.make(after, ex.reply); B.last = [ex.reply.from, ex.reply.to]; (ex.reply.cap ? SFX.cap : SFX.move)(); B.render(); }
+  await sleep(ex.reply ? 1700 : 1000);
+  if (cur().task === t && !R.solved) { B.s = R.s; B.last = null; B.render(); }
+  R.busy = false;
+}
+function whyBox(text) { const s = $('#status'); if (s) s.innerHTML = `<span class="whybox">${ic('hint')}<span>${esc(text)}</span></span>`; }
+function noteReview() {
+  if (!['lesson', 'test', 'puzzle'].includes(R.kind)) return;
+  const st = cur(); if (!st || st.movie || !st.task) return;
+  const key = st.fen + '|' + st.say;
+  if (!P.review.some(x => x.key === key)) { P.review.push({ key, fen: st.fen, say: st.say, task: st.task, from: R.title }); if (P.review.length > 20) P.review.shift(); save(); }
+}
+function startReview() {
+  const items = P.review.slice(-5);
+  R = { kind: 'review', steps: items.map(x => ({ fen: x.fen, say: x.say, task: x.task, key: x.key })), title: 'Practice corner', sub: 'Things to remember', back: 'home', cleared: 0 };
+  runSteps();
+}
+
+// ---------- lesson recaps ("Remember!") ----------
+const RECAP = { board: 'Light square on the right. The board has 64 squares.', names: 'Letter first, then number. Like E 4.', rook: 'Rocky the Rook goes straight: up, down, left and right.', bishop: 'Bella the Bishop slides on slanty lines and never changes colour.',
+  queen: 'Queen Quinn goes straight and slanty. She is worth 9!', king: 'King Kingsley takes one step at a time. Keep him safe!', knight: 'Nico the Knight jumps in an L: two steps, then one hop.', pawn: 'Pip the Pawn walks forward and captures diagonally.',
+  setup: 'Rooks in the corners, then knights, then bishops. The queen stands on her own colour.', capture: 'Capture by moving onto the enemy square.', values: 'Pawn 1, knight 3, bishop 3, rook 5, queen 9.', check: 'Check means the king is being attacked.',
+  escape: 'Escape check three ways: run, block, or capture.', castle: 'Castling: the king steps two squares to the rook, and the rook hops over.', promote: 'A pawn that reaches the last row becomes a queen.', enpassant: 'En passant: catch a pawn that rushed past you, straight away.',
+  mate: 'Checkmate is check with no escape. That wins the game!', stalemate: 'No moves and no check is stalemate: a tie.', backrank: 'A king stuck behind its own pawns can be mated on the back row.', kiss: 'Queen right next to the king, protected by your king: checkmate!',
+  ladder: 'Two rooks take turns: one guards a row, one gives check.', smother: 'A king squashed by its own pieces can be mated by a knight.', hanging: 'Always look for free pieces with no protectors.', fork: 'A fork attacks two things at once. Knights love forks!',
+  pin: 'A pinned piece cannot move, or its king would be in danger.', skewer: 'Attack the king, then win the piece behind it.', protect: 'Before every move, ask: what is being attacked?', center: 'Start by moving a centre pawn two squares.',
+  develop: 'Wake up your knights and bishops early.', 'castle-early': 'Castle early to keep your king safe.', scholar: 'Protect f7! A knight on f6 stops the trap.', 'queen-end': 'Push the king to the edge, then checkmate.' };
+
+// ---------- Watch: meet the cast ----------
+{
+  const oldWatch = VIEWS.watch;
+  VIEWS.watch = () => {
+    oldWatch();
+    const sec = $('.sec', main);
+    sec && sec.insertAdjacentHTML('afterend', `<h2 style="margin:0 0 10px">Meet the friends</h2><div class="cast">${Object.keys(CAST).map(w => `<button class="castc" data-who="${w}"><span class="castf">${castFace(w)}</span><b>${esc(castName(w))}</b></button>`).join('')}</div><h2 style="margin:20px 0 10px">Cartoons</h2>`);
+    $$('[data-who]', main).forEach(b => b.onclick = () => { b.classList.add('popin'); setTimeout(() => b.classList.remove('popin'), 400); speak(nameIt(CAST[b.dataset.who].hi), null, b.dataset.who); });
+  };
+}
+
+// ---------- Home: tip of the day + practice corner ----------
+const TIPS = ['Before every move, look at what your opponent is attacking.', 'Knights on the edge are sad. Bring them to the middle!', 'Castle early to keep King Kingsley safe.', 'Check, capture, attack: look for these three things every move.', 'Bring out your knights and bishops before your queen.', 'A rook loves open lines with no pawns in the way.', 'When you are winning, trade pieces to make it simpler.'];
+{
+  const oldHome = VIEWS.home;
+  VIEWS.home = () => {
+    oldHome();
+    const hello = $('.hello', main); if (!hello) return;
+    const n = P.review.length, tip = TIPS[new Date().getDate() % TIPS.length];
+    hello.insertAdjacentHTML('afterend', `${n ? `<button class="practice" id="practice" data-say="Practice corner"><span class="pface">${castFace('hoot')}</span><span><b>Practice corner</b><small>${n} thing${n > 1 ? 's' : ''} to remember. Let's practise!</small></span></button>` : ''}
+      <button class="tipcard" id="tip"><span class="pface">${castFace('n')}</span><span><b>Nico's tip of the day</b><small>${esc(tip)}</small></span>${ic('speak')}</button>`);
+    const pr = $('#practice'); pr && (pr.onclick = startReview);
+    $('#tip').onclick = () => speak(tip, null, 'n');
+  };
+}
+
+// ---------- chess-skill games ----------
+function learnGame(kind) {
+  const META = { capture: { title: 'Capture Quest', who: 'r', gen: LearnGames.captureQuest }, danger: { title: 'Danger Detector', who: 'k', gen: LearnGames.dangerDetector }, check: { title: 'Check Detective', who: 'n', gen: LearnGames.checkDetective } }[kind];
+  let round = 0, score = 0, d, phase, first, found;
+  arcadeShell(META.title, `<div class="stage"><div id="lg"></div><div class="side"><div class="room"><div class="chalk"><p id="say"></p><div class="opts" id="opts"></div></div>${OWL}</div>
+    <div class="status" id="status"></div><div class="row"><span class="pill" id="lgr"></span><span class="pill" id="lgs"></span><button class="primary" id="lgnext" style="margin-left:auto" disabled>Next</button></div></div></div>`);
+  const B = Board($('#lg'), { onTap: tap });
+  const talk = (t, who = META.who) => { sayCap(t, who); speak(t, null, who); };
+  function next() {
+    if (round === 8) return finish();
+    round++; d = META.gen(); first = true; found = []; phase = kind === 'check' ? 'ask' : 'tap';
+    Object.assign(B, { s: E.parse(d.fen), marks: {}, arrows: [], hl: [], hint: -1, last: null, stars: kind === 'capture' ? [d.target] : [], mode: 'tap' }); B.render();
+    $('#lgr').textContent = `Round ${round} of 8`; $('#lgs').textContent = `Score ${score}`; $('#lgnext').disabled = true; $('#lgnext').classList.remove('pulse'); $('#status').textContent = ''; $('#opts').innerHTML = '';
+    if (kind === 'capture') talk(`Which white piece can capture the black ${PN2[B.s.b[d.target].toLowerCase()]}? Tap it!`);
+    if (kind === 'danger') talk(`Danger! ${d.answers.length === 1 ? 'One white piece could be captured.' : 'Two white pieces could be captured.'} Tap the piece${d.answers.length > 1 ? 's' : ''} in danger!`);
+    if (kind === 'check') {
+      B.mode = 'none'; talk('Look at the white king. Is he in check?');
+      $('#opts').innerHTML = '<button class="opt" data-a="1">Yes, check!</button><button class="opt" data-a="0">No, safe</button>';
+      $$('#opts .opt').forEach(b => b.onclick = () => answerCheck(b.dataset.a === '1', b));
+    }
+  }
+  function win(text) {
+    if (first) score++;
+    $('#lgs').textContent = `Score ${score}`; B.mode = 'none'; SFX.ok(); owlMood('happy');
+    $('#status').textContent = ''; talk(text); $('#lgnext').disabled = false; $('#lgnext').classList.add('pulse');
+  }
+  function miss(text, who) { first = false; SFX.bad(); owlMood('sad'); whyBox(text); speak(text, null, who || META.who); }
+  async function tap(i) {
+    const p = B.s.b[i];
+    if (kind === 'capture') {
+      if (!p || E.colorOf(p) !== 'w') return miss('Tap one of the white pieces, then I will tell you if it can capture.');
+      if (d.answers.includes(i)) {
+        const m = E.legal(B.s, i).find(x => x.to === d.target); B.mode = 'none';
+        await B.slideMove(m, 420); B.s = E.make(B.s, m); B.stars = []; B.last = [m.from, m.to]; SFX.cap(); B.render();
+        return win(`Yes! ${castName(p.toLowerCase())} captures the ${PN2[m.cap.toLowerCase()]}.`);
+      }
+      const why = whyNotReach(B.s, i, d.target) || "That piece can't reach it.";
+      B.marks = { [i]: 'bad' }; B.render(); setTimeout(() => { B.marks = {}; B.render(); }, 900);
+      return miss(why, p.toLowerCase());
+    }
+    if (kind === 'danger') {
+      if (!p || E.colorOf(p) !== 'w') return miss('Tap the white pieces. Which ones could black capture?');
+      if (found.includes(i)) return;
+      if (d.answers.includes(i)) {
+        found.push(i); const a = d.by[i][0]; B.marks[i] = 'bad'; B.arrows.push([a, i]); SFX.star(); B.render();
+        const t = `Yes! The black ${PN2[B.s.b[a].toLowerCase()]} on ${SQ(a)} can capture it.`;
+        if (found.length === d.answers.length) { $('#status').textContent = ''; return win(t + ' Always check what is attacked!'); }
+        talk(t); return;
+      }
+      B.marks[i] = 'good'; B.render(); setTimeout(() => { delete B.marks[i]; B.render(); }, 900);
+      return miss(`That ${PN2[p.toLowerCase()]} is safe. No black piece can reach ${SQ(i)}.`);
+    }
+    if (kind === 'check' && phase === 'attacker') {
+      if (i === d.attacker) { B.arrows = [[d.attacker, d.king]]; B.marks = { [d.king]: 'bad' }; B.render(); return win(`Yes! The ${PN2[p.toLowerCase()]} on ${SQ(i)} is attacking the king. That's check!`); }
+      if (p && E.colorOf(p) === 'b') { return miss(whyNotReach({ ...B.s, turn: 'b' }, i, d.king) || "That piece isn't aiming at the king."); }
+      return miss('Tap the black piece that is attacking the king.');
+    }
+  }
+  function answerCheck(yes, btn) {
+    $$('#opts .opt').forEach(b => b.disabled = true);
+    if (yes === d.check) {
+      btn.classList.add('good');
+      if (!d.check) { B.marks = { [d.king]: 'good' }; B.render(); return win('Right! No black piece is aiming at the king. He is safe.'); }
+      phase = 'attacker'; B.mode = 'tap'; talk('Right, it is check! Now tap the piece that is giving check.');
+      return;
+    }
+    btn.classList.add('bad');
+    if (d.check) { B.arrows = [[d.attacker, d.king]]; B.marks = { [d.king]: 'bad' }; B.render(); miss(`Look! The ${PN2[B.s.b[d.attacker].toLowerCase()]} on ${SQ(d.attacker)} is aiming right at the king. That is check.`); }
+    else { B.marks = { [d.king]: 'good' }; B.render(); miss('Look again: no black piece can reach the king. He is safe, so it is not check.'); }
+    $('#lgnext').disabled = false; $('#lgnext').classList.add('pulse');
+  }
+  function finish() {
+    const stars = score >= 7 ? 3 : score >= 5 ? 2 : 1; activity(null, 6 * stars + score, 2 * stars); const chest = stars === 3;
+    P.arcade[kind] = Math.max(P.arcade[kind] || 0, score); save();
+    modal(`${dance()}<h2>${META.title} done!</h2>${starRow(stars)}<p>${score} of 8 right first time.</p><div class="row" style="justify-content:center">${chestBtn(chest)}<button class="primary" id="m1">Play again</button><button id="m2">Games</button></div>`, () => {
+      $('#m1').onclick = () => { closeModal(); learnGame(kind); }; $('#m2').onclick = () => { closeModal(); go('games'); }; bindChest(chest, 'Super detective!', () => go('games'));
+    });
+    speak(`You got ${score} out of 8 right first time!`, null, META.who);
+  }
+  $('#lgnext').onclick = next;
+  next();
+}
+
+// ---------- small polish ----------
+document.addEventListener('pointerdown', e => { if (e.target.closest('button') && !e.target.closest('.board')) tone([[1400, .03, 0, 'sine', .04]]); });
 
 window.__state = () => ({ R, P });
 renderTop(); route();
