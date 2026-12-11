@@ -362,6 +362,22 @@ button:active{transform:scale(.97)}
 .castf{width:72px;height:72px;border-radius:50%;background:var(--blue2);display:grid;place-items:center;font-size:58px;overflow:hidden}
 .castf .owl.mini{width:64px}.castf .buddy{width:66px}
 @media (max-width:900px){.hello::after{bottom:-50px}.pface{width:46px;height:46px;font-size:38px}}
+/* ===== v5: mastery + thinking ===== */
+.meter{display:inline-flex;align-items:center;gap:4px;background:var(--card);border-radius:99px;padding:4px 12px;box-shadow:var(--sh);font-weight:800}
+.meter b{font-size:13px;margin-right:4px;color:var(--mute)}.meter i{font-style:normal;font-size:22px;color:var(--line);transition:transform .2s}.meter i.on{color:#ffb020;-webkit-text-stroke:1px #b57900;animation:popin .35s}
+.think3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:6px 0 10px}
+.think3 span{display:flex;flex-direction:column;align-items:center;text-align:center;gap:2px;background:#e8fbf7;color:#0b5b58;border-radius:16px;padding:8px 6px;border:2px solid #9be3da}
+.think3 .ic{width:26px;height:26px}.think3 b{font:800 17px "Baloo 2",sans-serif}.think3 small{font-size:12px;font-weight:700;opacity:.8}
+.chip.tix{background:#e8fbf7;color:#0b5b58}.chip.tix .ic{width:18px;height:18px}
+.ticketbig{display:flex;align-items:center;justify-content:center;gap:8px;font:800 40px "Baloo 2",sans-serif;color:#0b5b58;margin:8px 0}.ticketbig .ic{width:44px;height:44px}
+.placebar{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin-bottom:12px;padding:10px 16px;min-height:76px;border-radius:22px;background:#e8fbf7;color:#0b5b58;box-shadow:0 5px 0 #9be3da}
+.placebar b{display:block;font:800 19px "Baloo 2",sans-serif}.placebar small{font-weight:700;font-size:15px}
+.mnode.mastered .disc{box-shadow:0 0 0 5px #ffd23f,0 6px 0 rgba(0,0,0,.2)}
+.needp{margin-top:3px;background:#ff6b5b;color:#fff;border-radius:99px;padding:1px 9px;font-size:11px;font-weight:800}
+.st-Mastered{background:#ffe9a8;color:#7a5600}.st-Gotit{background:var(--green2)}.st-Practising{background:var(--blue2)}
+
+.lhead .dots .meter i{width:auto;height:auto;background:none;border-radius:0;font-size:22px;line-height:1}
+.lhead .dots .meter i.on{background:none}
 
 </style></head><body>
 <div class="app"><header class="top"><a class="brand" href="#home"></a><div id="stats" class="row" style="flex-wrap:nowrap;gap:8px"></div></header>
@@ -592,6 +608,7 @@ const Solver = (() => {
     if (kind === 'promote') return !!m.promo;
     if (kind === 'uci') return arg.split('|').includes(E.uci(m).slice(0, 4));
     if (kind === 'capture') return !!m.cap && arg.includes(m.cap.toLowerCase());
+    if (kind === 'safe') return !E.attacked(E.make(s, m), m.to, s.turn === 'w' ? 'b' : 'w');
     const st = E.status(E.make(s, m));
     if (kind === 'mate') return st === 'mate';
     if (kind === 'check') return st === 'check' || st === 'mate';
@@ -1030,6 +1047,189 @@ const LearnGames = (() => {
 })();
 if (false) module.exports = LearnGames;
 
+// ---- Skill practice generators: endless fresh items per skill at difficulty 1-3, each returned as a lesson step ----
+// step extras understood by the app: ring:[sq] (glowing target), pre:'uci' (animate a move first), noCoords, answerArrows:[[a,b]], explain:{...}
+const SkillGen = (() => {
+  const E = typeof Engine !== 'undefined' ? Engine : require('./engine.js');
+  const S = typeof Solver !== 'undefined' ? Solver : require('./solver.js');
+  const rnd = n => Math.floor(Math.random() * n), pick = a => a[rnd(a.length)];
+  const N = E.sqName, I = E.sqIdx;
+  const fenOf = (pcs, turn = 'w') => { const b = new Array(64).fill(null); for (const [i, p] of pcs) b[i] = p; return E.fen({ b, turn, castle: '', ep: -1 }); };
+  const NAME = { k: 'King Kingsley', q: 'Queen Quinn', r: 'Rocky the Rook', b: 'Bella the Bishop', n: 'Nico the Knight', p: 'Pip the Pawn' };
+  const PN = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' };
+  const VAL = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+  const SQ = i => N(i).toUpperCase();
+  function place(n, kinds, used, color) {
+    const out = [];
+    for (let guard = 0; out.length < n && guard < 500; guard++) {
+      const t = pick(kinds), i = rnd(64);
+      if (used.has(i) || (t === 'p' && ((i >> 3) === 0 || (i >> 3) === 7))) continue;
+      used.add(i); out.push([i, color === 'w' ? t.toUpperCase() : t]);
+    }
+    return out;
+  }
+  const movesOf = (s, i) => E.legal({ ...s, turn: E.colorOf(s.b[i]) }, i);
+  const attackersOf = (s, sq, by) => E.legal({ ...s, turn: by }).filter(m => m.to === sq).map(m => m.from);
+
+  // ----- board names -----
+  function names(d) {
+    const sq = rnd(64);
+    return { say: d >= 2 ? `No letters to help this time! Tap the square ${SQ(sq)}.` : `Tap the square ${SQ(sq)}.`, fen: fenOf([]), task: { type: 'tap', targets: [N(sq)] }, noCoords: d >= 2 };
+  }
+  // ----- how one piece moves -----
+  function movePiece(t) {
+    return d => {
+      for (let g = 0; g < 400; g++) {
+        const used = new Set(), me = place(1, [t], used, 'w')[0];
+        if (t === 'p' && (me[0] >> 3) < 3) continue;
+        const blockers = d >= 2 && t !== 'n' ? place(1 + (d >= 3 ? 1 : 0), ['p'], used, 'b') : [];
+        const fen = fenOf([me, ...blockers]), s = E.parse(fen), from = me[0], reach = movesOf(s, from).map(m => m.to);
+        if (!reach.length) continue;
+        const kind = t === 'p' || t === 'k' || t === 'n' ? pick(['yesno', 'stars', 'tapall']) : pick(['yesno', 'stars', 'yesno']);
+        if (kind === 'tapall' && d <= 2) return { say: `Tap every square ${NAME[t]} can move to.`, fen, task: { type: 'tap', targets: 'moves:' + N(from), all: true } };
+        if (kind === 'stars') {
+          const empties = [...Array(64).keys()].filter(i => !s.b[i] && !(t === 'p' && (i >> 3) === 0));
+          const stars = []; while (stars.length < (d >= 2 ? 2 : 1)) { const c = pick(empties); if (!stars.includes(c)) stars.push(c); }
+          const par = S.starPar(fen, stars.map(N));
+          if (par < 1 || par > (d >= 3 ? 4 : 3)) continue;
+          return { say: `Help ${NAME[t]} collect ${stars.length === 1 ? 'the star' : 'both stars'}. Can you do it in ${par} moves?`, fen, task: { type: 'stars', stars: stars.map(N) } };
+        }
+        const yes = Math.random() < .5;
+        const empties = [...Array(64).keys()].filter(i => i !== from && (yes ? reach.includes(i) : !reach.includes(i) && !s.b[i]));
+        if (!empties.length) continue;
+        const to = pick(empties);
+        return { say: `Look at the glowing square. Can ${NAME[t]} move there in one go?`, fen, hl: [N(to)], task: { type: 'quiz', options: ['Yes', 'No'], answer: yes ? 0 : 1, why: yes ? `${NAME[t].split(' ')[0]} can reach ${SQ(to)} in one move.` : reachWhy(s, from, to) }, reveal: 'moves:' + N(from) };
+      }
+    };
+  }
+  function reachWhy(s, from, to) {
+    const t = s.b[from].toLowerCase(), adr = Math.abs((to >> 3) - (from >> 3)), adf = Math.abs((to & 7) - (from & 7)), straight = !adr || !adf, diag = adr === adf;
+    if (t === 'n') return `That is ${adr} up or down and ${adf} across. A knight jumps 2 and 1, like an L.`;
+    if (t === 'k') return 'The king takes just one step, so that square is too far.';
+    if (t === 'p') return 'A pawn only walks forward, and captures one square diagonally forward.';
+    if (t === 'r' && !straight) return 'It is not in a straight line. Rooks go only up, down, left and right.';
+    if (t === 'b' && !diag) return 'It is not on a slanty line from the bishop.';
+    if (t === 'q' && !straight && !diag) return 'It is not in a straight or slanty line from the queen.';
+    return 'A piece is in the way, and only knights can jump over pieces.';
+  }
+  // ----- which piece can capture? -----
+  function capture(d) {
+    for (let g = 0; g < 600; g++) {
+      const used = new Set(), target = place(1, ['q', 'r', 'b', 'n', 'p'], used, 'b'), whites = place(2 + d, ['q', 'r', 'b', 'n', 'p', 'k'], used, 'w'), extra = place(d, ['p', 'n'], used, 'b');
+      const fen = fenOf([...target, ...whites, ...extra]), s = E.parse(fen), ti = target[0][0], ans = attackersOf(s, ti, 'w');
+      if (ans.length >= 1 && ans.length <= 2 && ans.length < whites.length)
+        return { say: `Which white piece can capture the black ${PN[s.b[ti].toLowerCase()]}? Tap it!`, fen, ring: [N(ti)], task: { type: 'tap', targets: ans.map(N) }, explain: { kind: 'reach', to: ti } };
+    }
+  }
+  // ----- take the biggest prize -----
+  function values(d) {
+    for (let g = 0; g < 600; g++) {
+      const used = new Set(), me = place(1, ['q', 'r', 'b', 'n'], used, 'w')[0], s0 = E.parse(fenOf([me])), reach = movesOf(s0, me[0]).map(m => m.to).filter(i => !used.has(i));
+      if (reach.length < 2) continue;
+      const [a, b] = [pick(reach), pick(reach)]; if (a === b) continue;
+      const ta = pick(['p', 'n', 'r', 'q']), tb = pick(['p', 'n', 'b', 'r', 'q']); if (VAL[ta] === VAL[tb]) continue;
+      const pcs = [me, [a, ta], [b, tb], ...(d >= 2 ? place(1, ['p'], new Set([...used, a, b]), 'b') : [])];
+      const fen = fenOf(pcs), s = E.parse(fen), big = VAL[ta] > VAL[tb] ? ta : tb;
+      if (!movesOf(s, me[0]).some(m => m.to === a) || !movesOf(s, me[0]).some(m => m.to === b)) continue;
+      return { say: `${NAME[me[1].toLowerCase()]} can capture two pieces. Take the one worth the most!`, fen, task: { type: 'move', goal: 'capture:' + big, n: 1 } };
+    }
+  }
+  // ----- give check -----
+  function check(d) {
+    for (let g = 0; g < 600; g++) {
+      const used = new Set(), bk = place(1, ['k'], used, 'b'), wk = place(1, ['k'], used, 'w'), mine = place(d >= 2 ? 2 : 1, ['r', 'b', 'q', 'n'], used, 'w');
+      const fen = fenOf([...bk, ...wk, ...mine]), s = E.parse(fen);
+      if (E.inCheck({ ...s, turn: 'b' }) || E.inCheck(s)) continue;
+      const kd = Math.max(Math.abs((bk[0][0] >> 3) - (wk[0][0] >> 3)), Math.abs((bk[0][0] & 7) - (wk[0][0] & 7))); if (kd < 2) continue;
+      if (S.forced(s, 'check', 1)) return { say: 'Put the black king in check! Find a move that attacks him.', fen, task: { type: 'move', goal: 'check', n: 1 } };
+    }
+  }
+  // ----- checkmate in one (patterns + mirrored copies) -----
+  const MATES = ['6k1/5ppp/8/8/8/8/8/R5K1', 'k7/8/1K6/8/8/8/8/6Q1', '6rk/6pp/8/6N1/8/8/8/6K1', 'k7/pp6/8/8/8/8/8/K2R4', '6k1/6pp/7N/8/8/8/8/3R2K1', '7k/8/6K1/8/8/8/8/Q7', '3r2k1/5ppp/8/8/8/8/5PPP/3R2K1',
+    '6k1/5ppp/8/8/8/8/8/4Q1K1', '6k1/1R6/8/8/8/8/8/R5K1', '6k1/5ppp/8/8/8/8/5PPP/2R3K1', 'k7/8/1K6/8/8/8/8/7R', '2k5/8/2K5/8/8/8/8/7R', '7k/8/5K2/8/8/8/8/6Q1'];
+  const mirror = f => f.split('/').map(r => { let row = ''; for (const c of r) row += /\d/.test(c) ? '.'.repeat(+c) : c; return row.split('').reverse().join('').replace(/\.+/g, m => m.length); }).join('/');
+  function mate1(d) {
+    for (let g = 0; g < 50; g++) {
+      let f = pick(MATES); if (Math.random() < .5) f = mirror(f);
+      const fen = f + ' w - - 0 1', s = E.parse(fen);
+      if (S.forced(s, 'mate', 1)) return { say: d >= 2 ? 'Checkmate in one move. Look at every check before you choose!' : 'Find the checkmate in one move!', fen, task: { type: 'move', goal: 'mate', n: 1 } };
+    }
+  }
+  // ----- THINK AHEAD 1: what did they just attack? -----
+  function threat(d) {
+    for (let g = 0; g < 800; g++) {
+      const used = new Set(), whites = place(2 + (d >= 2 ? 1 : 0), ['r', 'b', 'n', 'q', 'p'], used, 'w'), blacks = place(1 + (d >= 3 ? 1 : 0), ['n', 'b', 'r', 'q'], used, 'b');
+      const fen = fenOf([...whites, ...blacks], 'b'), s = E.parse(fen);
+      const before = whites.map(w => w[0]).filter(i => E.attacked(s, i, 'b'));
+      if (before.length) continue;
+      const moves = E.legal(s).filter(m => !m.cap);
+      for (const m of moves.sort(() => Math.random() - .5)) {
+        const after = E.make(s, m), now = whites.map(w => w[0]).filter(i => E.attacked(after, i, 'b'));
+        if (now.length === 1) return { say: 'Watch black move. Then tap your piece that is now in danger!', fen, pre: E.uci(m), task: { type: 'tap', targets: now.map(N) }, explain: { kind: 'threat', from: m.to }, answerArrows: [[N(m.to), N(now[0])]] };
+      }
+    }
+  }
+  // ----- THINK AHEAD 2: move to a safe square -----
+  function safe(d) {
+    for (let g = 0; g < 800; g++) {
+      const used = new Set(), me = place(1, ['r', 'b', 'q', 'n'], used, 'w')[0], blacks = place(2 + (d >= 2 ? 1 : 0) + (d >= 3 ? 1 : 0), ['p', 'n', 'b', 'r'], used, 'b');
+      const fen = fenOf([me, ...blacks]), s = E.parse(fen);
+      if (!E.attacked(s, me[0], 'b')) continue;
+      const ms = E.legal(s), good = ms.filter(m => S.hits(s, m, 'safe'));
+      if (good.length >= 1 && ms.length - good.length >= 2)
+        return { say: `Oh no, ${NAME[me[1].toLowerCase()]} is being attacked! Move to a square where nobody can capture.`, fen, task: { type: 'move', goal: 'safe', n: 1 } };
+    }
+  }
+  // ----- THINK AHEAD 3: free piece or trap? -----
+  function freetrap(d) {
+    for (let g = 0; g < 800; g++) {
+      const used = new Set(), me = place(1, ['q', 'r', 'b', 'n'], used, 'w')[0], tgt = place(1, ['p', 'n', 'b'], used, 'b')[0];
+      const prot = Math.random() < .5, def = prot ? place(1, ['p', 'n', 'b'], used, 'b') : [];
+      const extra = d >= 2 ? place(1, ['p'], used, 'b') : [];
+      const fen = fenOf([me, tgt, ...def, ...extra]), s = E.parse(fen), mt = me[1].toLowerCase();
+      if (!movesOf(s, me[0]).some(m => m.to === tgt[0])) continue;
+      const take = E.legal(s).find(m => m.from === me[0] && m.to === tgt[0]), after = E.make(s, take), back = attackersOf(after, tgt[0], 'b');
+      if (prot !== back.length > 0) continue;
+      if (prot && VAL[mt] <= VAL[tgt[1]]) continue;
+      if (!prot && E.attacked(s, me[0], 'b')) continue;
+      return { say: `Can ${NAME[mt]} capture the ${PN[tgt[1]]} for free? Think: what happens next?`, fen, ring: [N(tgt[0])],
+        task: { type: 'quiz', options: ["Yes, it's free!", "No, it's a trap!"], answer: prot ? 1 : 0,
+          why: prot ? `The ${PN[s.b[back[0]].toLowerCase()]} on ${SQ(back[0])} protects it. If you capture, it takes your ${PN[mt]} back!` : `Nobody protects the ${PN[tgt[1]]}, so it is a free piece. Take it!` },
+        answerArrows: prot ? [[N(back[0]), N(tgt[0])]] : [[N(me[0]), N(tgt[0])]] };
+    }
+  }
+  // ----- THINK AHEAD 4: guess their reply -----
+  function guess(d) {
+    for (let g = 0; g < 800; g++) {
+      const used = new Set(), whites = place(2 + (d >= 2 ? 1 : 0), ['r', 'b', 'n', 'q'], used, 'w'), blacks = place(2 + (d >= 3 ? 1 : 0), ['n', 'b', 'r', 'p'], used, 'b');
+      const fen = fenOf([...whites, ...blacks]), s = E.parse(fen);
+      if (whites.some(w => E.attacked(s, w[0], 'b'))) continue;
+      for (const m of E.legal(s).filter(m => !m.cap).sort(() => Math.random() - .5)) {
+        const after = E.make(s, m), caps = E.legal(after).filter(r => r.cap);
+        if (caps.length !== 1) continue;
+        const c = caps[0];
+        return { say: `Imagine you move ${NAME[m.piece.toLowerCase()].split(' ')[0]} like this. What will black do next? Tap the black piece that can capture!`, fen, pre: E.uci(m), keepPre: true,
+          task: { type: 'tap', targets: [N(c.from)] }, explain: { kind: 'guess', victim: c.to }, answerArrows: [[N(c.from), N(c.to)]],
+          doneSay: `Yes! The ${PN[c.piece.toLowerCase()]} would capture. That is why we think before we move!` };
+      }
+    }
+  }
+  // ----- THINK AHEAD 5: two-step plan (knight fork) -----
+  function fork2(d) {
+    for (let g = 0; g < 4000; g++) {
+      const used = new Set(), bk = place(1, ['k'], used, 'b'), prize = place(1, d >= 2 ? ['r', 'q'] : ['r'], used, 'b'), wn = place(1, ['n'], used, 'w'), wk = place(1, ['k'], used, 'w');
+      const fen = fenOf([...bk, ...prize, ...wn, ...wk]), s = E.parse(fen);
+      if (E.inCheck(s) || E.inCheck({ ...s, turn: 'b' })) continue;
+      if (S.forced(s, 'capture:' + prize[0][1], 1)) continue;
+      if (S.forced(s, 'capture:' + prize[0][1], 2)) return { say: `Two-step plan! First jump Nico to check the king AND attack the ${PN[prize[0][1]]}. Then grab it!`, fen, task: { type: 'move', goal: 'capture:' + prize[0][1], n: 2 } };
+    }
+  }
+  const GEN = { names, 'move-r': movePiece('r'), 'move-b': movePiece('b'), 'move-q': movePiece('q'), 'move-k': movePiece('k'), 'move-n': movePiece('n'), 'move-p': movePiece('p'), capture, values, check, mate1, threat, safe, freetrap, guess, fork2 };
+  const item = (k, d) => GEN[k](Math.max(1, Math.min(3, d)));
+  return { GEN, item, SKILLS: Object.keys(GEN), mirror };
+})();
+if (false) module.exports = SkillGen;
+
 // ---- Friendly piece drawings (original). Colours come from CSS vars --pf/--ps/--pm; faces show when --face is 1 ----
 const PIECE_SVG = (() => {
   const st = 'fill="var(--pf)" stroke="var(--ps)" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
@@ -1288,7 +1488,7 @@ const Art = (() => {
     { name: 'Capture Cove', bg: 'linear-gradient(#ffe9b0 0,#7fd3ff 150px,#2f8fe0 100%)', deco: ['palm', 'wave', 'boat', 'wave', 'palm', 'wave'], path: '#ffe9a8' },
     { name: 'Checkmate Castle', bg: 'linear-gradient(#d9e0ff 0,#c9d2f2 160px,#9aa6cf 100%)', deco: ['tower', 'cloud', 'tower', 'flower', 'tower'], path: '#f2f4fb' },
     { name: 'Tactic Jungle', bg: 'linear-gradient(#bff0c9 0,#5fbf73 160px,#2b8a4a 100%)', deco: ['leaf', 'vine', 'leaf', 'tree', 'vine', 'leaf'], path: '#e8f7c8' },
-    { name: 'Champion Galaxy', bg: 'linear-gradient(#1b1442 0,#2b2170 50%,#3c2b8f 100%)', deco: ['planet', 'star', 'rocket', 'star', 'star', 'planet', 'star'], path: '#ffe27a' },
+    { name: 'Champion Galaxy', dark: true, bg: 'linear-gradient(#1b1442 0,#2b2170 50%,#3c2b8f 100%)', deco: ['planet', 'star', 'rocket', 'star', 'star', 'planet', 'star'], path: '#ffe27a' },
   ];
   return { ANIMALS, HATS, buddy, STICKERS, THEMES, sticker, CHEST, DECO, LANDS };
 })();
@@ -1621,7 +1821,7 @@ function nextLesson() {
     if (!P.done[lkey(LEVELS[li], LEVELS[li].lessons[ki])] && lessonOpen(li, ki)) return [li, ki];
   return null;
 }
-const PROGRAM = [['Weeks 1–3', 0], ['Weeks 4–6', 1], ['Weeks 7–9', 2], ['Weeks 10–12', 3], ['Weeks 13–16', 4]];
+const PROGRAM = [['Step 1', 0], ['Step 2', 1], ['Step 3', 2], ['Step 4', 3], ['Step 5', 4], ['Step 6', 5]];
 const PRAISE = ["Brilliant, {name}!", "Yes! That's exactly right.", "Wow, you're a natural!", "Super move!", "High five! You got it.", "Fantastic thinking!", "Ooh, very clever!", "Perfect! I'm so proud of you."];
 const OOPS = ["Hmm, not quite. Have another look.", "Ooh, so close! Try again.", "That's okay. Mistakes help us learn. One more try!", "Not that one. Take your time."];
 
@@ -1765,6 +1965,7 @@ function setupStep() {
   $('#next').textContent = R.step === R.steps.length - 1 ? 'Finish' : 'Next';
   status(t && t.type === 'stars' ? `Stars to collect: ${B.stars.length}` : t && t.type === 'tap' && t.all ? `Find all ${R.targets.length} squares` : R.kind === 'puzzle' ? `Puzzle ${R.step + 1} of ${R.steps.length} · ${PUZZLES.find(p => p.fen === st.fen)?.theme || ''}` : '');
   speak(nameIt(st.say));
+  v5Step(st);
 }
 async function setupMovie(st) {
   const mv = MOVIES.find(m => m.id === st.movie), B = R.board;
@@ -2384,7 +2585,7 @@ VIEWS.learn = () => {
   ${LEVELS.map((L, li) => landHTML(L, li, nx)).join('')}`;
   $$('.mnode', main).forEach(b => b.onclick = () => startLesson(+b.dataset.l, +b.dataset.k));
   const here = $('.mnode.next', main);
-  if (here) setTimeout(() => here.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'center' }), 250);
+  if (here) setTimeout(() => { const y = here.getBoundingClientRect().top + scrollY - innerHeight / 2; scrollTo({ top: Math.max(0, y), behavior: reduced() ? 'auto' : 'smooth' }); }, 250);
 };
 function landHTML(L, li, nx) {
   const land = Art.LANDS[li], n = L.lessons.length, STEP = 118, TOP = 190, H = TOP + 40 + n * STEP, open = levelOpen(li);
@@ -2403,7 +2604,7 @@ function landHTML(L, li, nx) {
       <span class="disc">${les.test ? glyph('K') : ok ? ki + 1 : `<svg class="ic" viewBox="0 0 24 24"><path d="${IC.lock}"/></svg>`}</span>
       <span class="ml">${esc(les.title)}</span>${d ? `<span class="mst">${'★'.repeat(d.stars)}</span>` : ''}</button>`;
   }).join('');
-  return `<section class="land ${li === 4 ? 'dark' : ''} ${open ? '' : 'locked'}" style="background:${land.bg};height:${H}px">
+  return `<section class="land ${land.dark ? 'dark' : ''} ${open ? '' : 'locked'}" style="background:${land.bg};height:${H}px">
     <div class="lbanner" style="--c:${L.color}"><small>Land ${li + 1}</small><b>${esc(land.name)}</b><span>${esc(L.name)} · ${levelPct(li)}%</span></div>
     ${deco}${stones}${nodes}${open ? '' : `<div class="fog"><div><svg class="ic" viewBox="0 0 24 24" style="width:34px;height:34px"><path d="${IC.lock}"/></svg><br>Win the ${esc(LEVELS[li - 1].name)} castle to open this land!</div></div>`}</section>`;
 }
@@ -2437,7 +2638,7 @@ VIEWS.rewards = () => {
 VIEWS.games = () => {
   const card = ([id, t, d, c, art, x]) => `<button class="gcard" style="--c:${c}" data-g="${id}" data-say="${esc(t)}"><span class="gart">${art}</span><b>${t}</b><small>${d}</small>${x ? `<span class="pill">${x}</span>` : ''}</button>`;
   main.innerHTML = `<div class="sec" style="margin-top:0"><div><h1>Games</h1><p class="mute">Arcade games for fun, training games for brain power!</p></div></div>
-  <h2 style="margin-bottom:12px">Arcade</h2><div class="ggrid">${[
+  <h2 style="margin-bottom:12px">Arcade <small class="mute" style="font-size:15px">1 ticket per game · you have ${P.freeArcade ? 'free play' : P.tickets}</small></h2><div class="ggrid">${[
     ['pop', 'Piece Pop', 'Tap the right pieces as they pop up!', '#ff6b5b', glyph('N'), P.arcade.pop ? 'Best ' + P.arcade.pop : 'New!'],
     ['memory', 'Memory Match', 'Flip cards and find the pairs.', '#7a4fd0', glyph('Q'), P.arcade.memory ? 'Best ' + P.arcade.memory + ' tries' : 'New!'],
     ['race', 'Pawn Race', 'Pawns only! First to the other side wins.', '#22a06b', glyph('P'), P.arcade.race ? P.arcade.race + ' wins' : 'New!']].map(card).join('')}</div>
@@ -2450,7 +2651,7 @@ VIEWS.games = () => {
     ['sq', 'Square Finder', 'Find squares by name, fast!', '#2f6fe4', glyph('R'), 'Best ' + P.sqBest],
     ['hunt', 'Star Hunt', 'Collect stars in the fewest moves.', '#e2862b', '<span class="bigstar">★</span>', ''],
     ['val', 'Piece Points', 'Which piece is worth more?', '#c99400', glyph('B'), '']].map(card).join('')}</div>`;
-  $$('[data-g]', main).forEach(b => b.onclick = () => ({ knight: () => go('knight'), sq: squareFinder, hunt: starHunt, val: piecePoints, pop: piecePop, memory: memoryMatch, race: pawnRace, capq: () => learnGame('capture'), danger: () => learnGame('danger'), checkd: () => learnGame('check') })[b.dataset.g]());
+  $$('[data-g]', main).forEach(b => b.onclick = () => ({ knight: () => go('knight'), sq: squareFinder, hunt: starHunt, val: piecePoints, pop: () => spendTicket(piecePop), memory: () => spendTicket(memoryMatch), race: () => spendTicket(pawnRace), capq: () => learnGame('capture'), danger: () => learnGame('danger'), checkd: () => learnGame('check') })[b.dataset.g]());
 };
 function arcadeShell(title, body) {
   document.body.classList.add('focus');
@@ -2498,7 +2699,7 @@ function piecePop() {
     const chest = best && score >= 8;
     modal(`${dance()}<h2>${best ? 'New best score!' : 'Great popping!'}</h2><div class="big">${score}</div><p>${PN[target]}s caught${misses ? ` · ${misses} oops` : ''}</p>
       <div class="row" style="justify-content:center">${chestBtn(chest)}<button class="primary" id="m1">Play again</button><button id="m2">Games</button></div>`, () => {
-      $('#m1').onclick = () => { closeModal(); piecePop(); }; $('#m2').onclick = () => { closeModal(); go('games'); };
+      $('#m1').onclick = () => { closeModal(); spendTicket(piecePop); }; $('#m2').onclick = () => { closeModal(); go('games'); };
       bindChest(chest, 'New best score!', () => go('games'));
     });
     speak(best ? `New best! You caught ${score} ${PN[target]}s!` : `You caught ${score} ${PN[target]}s! Well done!`);
@@ -2539,7 +2740,7 @@ function memoryMatch(mode = 'same') {
         const stars = tries <= 9 ? 3 : tries <= 13 ? 2 : 1, best = !P.arcade.memory || tries < P.arcade.memory; if (best) P.arcade.memory = tries;
         activity(null, 6 * stars, 2 * stars); const chest = stars === 3;
         modal(`${dance()}<h2>All pairs found!</h2>${starRow(stars)}<p>${tries} tries${best ? ' · new best!' : ''}</p><div class="row" style="justify-content:center">${chestBtn(chest)}<button class="primary" id="m1">Play again</button><button id="m2">Games</button></div>`, () => {
-          $('#m1').onclick = () => { closeModal(); memoryMatch(mode); }; $('#m2').onclick = () => { closeModal(); go('games'); };
+          $('#m1').onclick = () => { closeModal(); spendTicket(() => memoryMatch(mode)); }; $('#m2').onclick = () => { closeModal(); go('games'); };
           bindChest(chest, 'Super memory!', () => go('games'));
         });
         speak(`You found all the pairs in ${tries} tries!`);
@@ -2586,7 +2787,7 @@ function pawnRace() {
     if (win) { P.arcade.race = (P.arcade.race || 0) + 1; SFX.win(); burst(); botSay('You beat me! Wow!'); } else botSay('I win! Rematch?');
     activity('game', win ? 15 + 5 * raceLvl : 4, win ? 3 + raceLvl : 1);
     modal(`${win ? dance() : ''}<h2>${win ? 'You won the race!' : 'So close!'}</h2><p>${esc(why)}</p><div class="row" style="justify-content:center">${chestBtn(win)}<button class="primary" id="m1">Race again</button><button id="m2">Look at the board</button></div>`, () => {
-      $('#m1').onclick = () => { closeModal(); pawnRace(); }; $('#m2').onclick = closeModal; bindChest(win, 'Race winner!', () => go('games'));
+      $('#m1').onclick = () => { closeModal(); spendTicket(pawnRace); }; $('#m2').onclick = closeModal; bindChest(win, 'Race winner!', () => go('games'));
     });
     speak(win ? `You won the race, ${kid()}!` : 'So close! Try again. Tip: push pawns that nobody can stop.');
   }
@@ -2951,6 +3152,393 @@ function learnGame(kind) {
 
 // ---------- small polish ----------
 document.addEventListener('pointerdown', e => { if (e.target.closest('button') && !e.target.closest('.board')) tone([[1400, .03, 0, 'sine', .04]]); });
+
+// ================= v5: mastery learning, Think-Ahead Tower, find-my-level, tickets, thinking guard =================
+for (const [k, v] of Object.entries({ sk: {}, tickets: 3, placed: '', guardOn: true, freeArcade: false, guardStats: { warned: 0, rethought: 0 }, botRun: {} })) if (P[k] === undefined) P[k] = JSON.parse(JSON.stringify(v));
+const addDays = n => new Date(Date.now() + n * 864e5).toISOString().slice(0, 10);
+const skState = k => P.sk[k] = P.sk[k] || { d: 1, items: 0, right: 0, got: null, mastered: null, check: null };
+Object.assign(IC, { eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', shield: 'M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', arrowr: 'M5 12h14M13 6l6 6-6 6', ticket: 'M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 7v10' });
+const THINK3 = () => `<div class="think3"><span>${ic('eye')}<b>Look</b><small>What did they do?</small></span><span>${ic('shield')}<b>Safe?</b><small>Can they capture me?</small></span><span>${ic('arrowr')}<b>Then?</b><small>What comes next?</small></span></div>`;
+
+// ---------- skills ----------
+const SKILL_INFO = { names: 'Square names', 'move-r': "Rocky's moves", 'move-b': "Bella's moves", 'move-q': "Queen Quinn's moves", 'move-k': "King Kingsley's moves", 'move-n': "Nico's jumps", 'move-p': "Pip's steps",
+  capture: 'Who can capture?', values: 'Biggest prize', check: 'Giving check', mate1: 'Checkmate in one', threat: 'Look first', safe: 'Safe squares', freetrap: 'Free or trap?', guess: 'Guess their move', fork2: 'Two-step plans' };
+const SKILL_OF = { names: 'names', rook: 'move-r', bishop: 'move-b', queen: 'move-q', king: 'move-k', knight: 'move-n', pawn: 'move-p', capture: 'capture', values: 'values', check: 'check',
+  backrank: 'mate1', hanging: 'freetrap', fork: 'fork2', look: 'threat', safe: 'safe', freetrap: 'freetrap', guess: 'guess', fork2: 'fork2' };
+const TEACH = { names: { say: 'Remember: the letter is the column along the bottom. The number is the row up the side. Find the letter first, then climb up to the number.' },
+  'move-r': { movie: 'rook' }, 'move-b': { movie: 'bishop' }, 'move-q': { movie: 'queen' }, 'move-k': { movie: 'king' }, 'move-n': { movie: 'knight' }, 'move-p': { movie: 'pawn' },
+  capture: { movie: 'capture' }, check: { movie: 'check' }, mate1: { movie: 'mate' }, fork2: { movie: 'fork' },
+  values: { say: 'Let us remember the points. Pawn 1. Knight 3. Bishop 3. Rook 5. Queen 9. When you can capture two things, always take the one worth more!' },
+  threat: { say: 'Here is the trick. After the other player moves, follow that piece with your eyes. Where can it go now? If it can land on one of your pieces, that piece is in danger.' },
+  safe: { say: 'Look at every enemy piece, and the squares it can reach. A safe square is one that no enemy piece can reach.' },
+  freetrap: { say: 'Before you capture, look at the square you will land on. Can any black piece reach that square? If yes, the piece is protected, and it is a trap.' },
+  guess: { say: 'Pretend you are the black player. After your move, look at every black piece. Can any of them capture one of yours?' } };
+const GOAL = 4, MAXI = 16;
+const isDrill = () => R && ['practice', 'check', 'placement'].includes(R.kind);
+
+// ---------- the Think-Ahead Tower (new land after Capture Cove) ----------
+const TOWER = { id: 'LT', name: 'Think-Ahead Tower', age: '5+', color: '#0ea5a4', icon: 'k', blurb: 'Look first, stay safe, and think one move more.', skill: 'Thinking ahead', lessons: [
+  { id: 'look', title: 'Look First!', steps: [
+    { say: 'Champions have a secret. Before every move, they look at what the other player just did.', fen: '8/8/8/3n4/8/8/4R3/8 w - - 0 1', hl: ['d5'] },
+    { say: 'Watch the black knight jump. Then tap your piece that is now in danger!', fen: '8/8/8/3n4/8/8/4R3/8 b - - 0 1', pre: 'd5f4', task: { type: 'tap', targets: ['e2'] }, explain: { kind: 'threat', from: 'f4' }, answerArrows: [['f4', 'e2']] } ]},
+  { id: 'safe', title: 'Safe Squares', steps: [
+    { say: "If your piece is attacked, don't panic! Find a square where no enemy can reach it.", fen: '8/8/2b5/8/4R3/8/8/8 w - - 0 1', arrows: [['c6', 'e4']] },
+    { say: 'Move Rocky to a safe square!', fen: '8/8/2b5/8/4R3/8/8/8 w - - 0 1', task: { type: 'move', goal: 'safe', n: 1 } } ]},
+  { id: 'freetrap', title: 'Free or Trap?', steps: [
+    { say: 'Before you capture, ask one question: can they capture me back? If nobody can, it is free. If someone can, it may be a trap!', fen: '8/8/8/4p3/3n4/8/8/3Q4 w - - 0 1', hl: ['d4'] },
+    { say: 'Can Queen Quinn take the knight for free?', fen: '8/8/8/4p3/3n4/8/8/3Q4 w - - 0 1', ring: ['d4'], task: { type: 'quiz', options: ["Yes, it's free!", "No, it's a trap!"], answer: 1, why: 'The pawn on E5 protects the knight. If the queen captures, the pawn takes her back!' }, answerArrows: [['e5', 'd4']] } ]},
+  { id: 'guess', title: 'Guess Their Move', steps: [
+    { say: 'Thinking ahead means asking: if I move here, what will they do next? Let us practise imagining their answer.', fen: '8/8/8/8/8/8/8/8 w - - 0 1' } ]},
+  { id: 'fork2', title: 'Two-Step Plans', steps: [{ movie: 'fork' },
+    { say: 'A plan has two steps. Step one: check the king and attack something. Step two: after the king moves, grab the prize!', fen: 'r3k3/8/8/3N4/8/8/8/4K3 w - - 0 1', arrows: [['d5', 'c7']] } ]},
+  { id: 'battle', title: 'Think-Ahead Battle', battle: true, steps: [
+    { say: 'Time for a real battle! Capture all the black pawns, but keep your pieces safe. Before every move: Look, Safe, Then!', fen: '4k3/pppp4/8/8/8/8/8/RN2K3 w - - 0 1' } ]},
+  { id: 'test-t', title: 'Tower Check', test: true, gen: ['threat', 'safe', 'freetrap', 'guess'], steps: [] },
+]};
+LEVELS.splice(2, 0, TOWER);
+Art.LANDS.splice(2, 0, { name: 'Think-Ahead Tower', bg: 'linear-gradient(#efe6ff 0,#d4c2ff 160px,#a68cf0 100%)', deco: ['cloud', 'tower', 'star', 'cloud', 'tower', 'star', 'cloud'], path: '#fff3c4' });
+Object.assign(RECAP, { look: 'After every move, look: what did they just attack?', safe: 'Attacked? Move to a square that no enemy can reach.', freetrap: 'Before you capture, ask: can they capture me back?',
+  guess: 'Before you move, imagine their best answer.', fork2: 'Plan two moves: check and attack, then grab the prize.', battle: 'Look, Safe, Then: every single move!' });
+
+// ---------- step extras (target ring, animated move first, hidden coordinates, meter) ----------
+function drawMeter(preview) {
+  const d = $('#dots'); if (!d || !isDrill()) return;
+  if (R.kind === 'practice') {
+    const n = Math.min(GOAL, (R.streak || 0) + (preview && R.itemOk ? 1 : 0));
+    d.innerHTML = `<span class="meter"><b>Got it</b>${Array.from({ length: GOAL }, (_, i) => `<i class="${i < n ? 'on' : ''}">★</i>`).join('')}</span>`;
+  } else { const done = R.results.length + (preview ? 1 : 0), all = done + R.plan.length + (preview ? 0 : 1); d.innerHTML = `<span class="meter"><b>${R.kind === 'check' ? 'Memory check' : 'Find my level'}</b> ${done}/${all}</span>`; }
+}
+function v5Step(st) {
+  const B = R.board; B.coords = !st.noCoords;
+  if (st.ring) B.stars = st.ring.map(E.sqIdx);
+  if (isDrill()) { drawMeter(); $('#next').textContent = 'Next'; }
+  B.render();
+  if (st.pre) {
+    const mode = B.mode, from = E.sqIdx(st.pre.slice(0, 2)), s0 = { ...R.s, turn: E.colorOf(R.s.b[from]) }, m = E.legal(s0, from).find(x => E.uci(x).slice(0, 4) === st.pre), step = R.step;
+    B.mode = 'none';
+    setTimeout(async () => {
+      if (!R || R.step !== step || cur() !== st || !m) return;
+      await B.slideMove(m, 560); R.s = E.make(s0, m); B.s = R.s; B.last = [m.from, m.to]; (m.cap ? SFX.cap : SFX.move)();
+      if (st.keepPre) B.arrows = [[m.from, m.to]];
+      B.render(); B.mode = mode;
+    }, 1200);
+  }
+}
+{
+  const _et = explainTap;
+  explainTap = i => {
+    const ex = cur().explain; if (!ex) return _et(i);
+    const p = R.s.b[i], col = p && E.colorOf(p), at = v => typeof v === 'string' ? E.sqIdx(v) : v;
+    if (ex.kind === 'reach') return { text: col !== 'w' ? 'Tap one of the white pieces. Which one can reach the glowing piece?' : (whyNotReach({ ...R.s, turn: 'w' }, i, at(ex.to)) || "That piece can't reach it.") };
+    if (ex.kind === 'threat') {
+      const from = at(ex.from), mv = R.s.b[from];
+      if (col !== 'w') return { text: 'Tap one of your white pieces. Which one is in danger now?' };
+      if (mv) { R.board.hl = E.legal({ ...R.s, turn: 'b' }, from).map(m => m.to); R.board.render(); setTimeout(() => { R.board.hl = []; R.board.render(); }, 2600); }
+      return { text: `That ${PN2[p.toLowerCase()]} is safe. Follow the ${mv ? PN2[mv.toLowerCase()] : 'piece'} that just moved: the glowing squares are where it can go now.` };
+    }
+    if (ex.kind === 'guess') return { text: col !== 'b' ? 'Tap a black piece. Which black piece could capture one of yours now?' : `That ${PN2[p.toLowerCase()]} can't capture anything yet. Find the black piece that can reach one of your pieces.` };
+    return _et(i);
+  };
+  const _succ = success;
+  success = msg => { const st = cur(); if (st.answerArrows) R.board.arrows = st.answerArrows.map(([a, b]) => [E.sqIdx(a), E.sqIdx(b)]); R.itemOk = R.first; _succ(msg); if (isDrill()) drawMeter(true); };
+  const _wrong = wrong;
+  wrong = (piece, why) => {
+    const st = cur(); if (st.answerArrows && st.task && st.task.type === 'quiz') { R.board.arrows = st.answerArrows.map(([a, b]) => [E.sqIdx(a), E.sqIdx(b)]); R.board.render(); }
+    _wrong(piece, why);
+    if (R.kind === 'placement' || R.kind === 'check') { R.solved = true; R.itemOk = false; R.board.mode = 'none'; $('#next').disabled = false; $('#next').textContent = 'Next'; $('#next').classList.add('pulse'); drawMeter(true); }
+  };
+  const _next = nextStep;
+  nextStep = () => isDrill() ? drillNext() : _next();
+  const _sl = startLesson;
+  startLesson = (li, ki) => { const les = LEVELS[li].lessons[ki]; if (les.gen) les.steps = les.gen.map(k => ({ ...SkillGen.item(k, 2), skill: k })); _sl(li, ki); };
+  const _fin = finishRun;
+  finishRun = () => {
+    if (R.kind === 'lesson') {
+      const les = LEVELS[R.li].lessons[R.ki], sk = SKILL_OF[les.id];
+      if (les.battle) { hush(); return startBattle(R.li, R.ki); }
+      if (sk && !skState(sk).got) return gateToPractice(sk, R.li, R.ki, R.mist === 0 ? 3 : R.mist <= 2 ? 2 : 1);
+    }
+    _fin();
+  };
+}
+
+// ---------- practice until "got it" ----------
+function pushStep(step) { R.count = (R.count || 0) + 1; R.steps.push(step); R.step++; R.itemOk = false; setupStep(); }
+function teachStep(k, last) { const t = TEACH[k] || { say: 'Let me show you again. Watch carefully.' }; return t.movie ? { movie: t.movie, reteach: true } : { say: t.say, fen: last && last.fen ? last.fen : '8/8/8/8/8/8/8/8 w - - 0 1', reteach: true }; }
+function startPractice(skill, ctx) {
+  const st = skState(skill), d0 = st.got ? 2 : Math.max(1, Math.min(2, st.d || 1));
+  R = { kind: 'practice', skill, steps: [{ ...SkillGen.item(skill, d0), skill }], title: SKILL_INFO[skill], sub: 'Practice: fill the Got-it meter!', back: ctx ? 'learn' : 'home', ctx, streak: 0, hard: 0, fails: 0, curD: d0, count: 1 };
+  runSteps();
+  if (!st.items) setTimeout(() => speak('Fill the Got-it meter with four stars in a row, and you have really got it!'), 300);
+}
+function drillNext() {
+  const st = cur(), ok = !!(R.itemOk && R.solved);
+  if (R.kind === 'practice') {
+    if (!st.reteach) {
+      const S_ = skState(R.skill); S_.items++;
+      if (ok) { S_.right++; R.streak++; if (R.curD >= 2) R.hard++; R.fails = 0; if (R.streak >= 2 && R.curD < 3) R.curD++; }
+      else { R.streak = 0; R.fails++; R.curD = Math.max(1, R.curD - 1); }
+      S_.d = R.curD; save();
+      if (R.streak >= GOAL && R.hard >= 2) return finishPractice(true);
+      if (R.count >= MAXI) return finishPractice(false);
+      if (R.fails >= 2) { R.fails = 0; speak("Let's look at it again together."); return pushStep(teachStep(R.skill, st)); }
+      if (ok && R.streak === 2) speak(pick(['Two in a row! Keep going!', "You're getting it!"]));
+    }
+    return pushStep({ ...SkillGen.item(R.skill, R.curD), skill: R.skill });
+  }
+  if (!st.reteach) R.results.push({ skill: st.skill, ok });
+  if (R.kind === 'placement' && placementStop()) return finishPlacement();
+  if (!R.plan.length) return R.kind === 'check' ? finishCheck() : finishPlacement();
+  const nx = R.plan.shift(); pushStep({ ...SkillGen.item(nx.skill, nx.d), skill: nx.skill });
+}
+function gateToPractice(sk, li, ki, stars) {
+  hush();
+  modal(`${dance()}<h2>Great lesson!</h2><p>Now let's make sure you've <b>really</b> got it. Fill the Got-it meter with 4 stars in a row.</p><button class="primary pulse" id="m1">Let's practise!</button>`, () => $('#m1').onclick = () => { closeModal(); startPractice(sk, { li, ki, stars }); });
+  speak("Great lesson! Now let's make sure you've really got it. Let's practise!");
+}
+function nextOf(li, ki) { const L = LEVELS[li]; return ki + 1 < L.lessons.length ? [li, ki + 1] : li + 1 < LEVELS.length && levelOpen(li + 1) ? [li + 1, 0] : null; }
+function markLessonDone(li, ki, stars, msg) {
+  const L = LEVELS[li], les = L.lessons[ki], key = lkey(L, les), prev = P.done[key] || {};
+  P.done[key] = { stars: Math.max(stars, prev.stars || 0), date: today() }; P.tickets += 1;
+  activity('lesson', 10 + 10 * stars, 5 * stars);
+  const nk = nextOf(li, ki), chest = !prev.stars;
+  modal(`${dance()}<h2>${esc(msg || "You've got it!")}</h2>${starRow(stars)}${RECAP[les.id] ? `<div class="recap"><b>Remember!</b><span>${esc(RECAP[les.id])}</span></div>` : ''}
+    <p class="mute">+1 ticket for the arcade</p><div class="row" style="justify-content:center">${chestBtn(chest)}${nk ? '<button class="primary" id="m1">Next lesson</button>' : ''}<button id="m2">Map</button></div>`, () => {
+    const b = (id, f) => { const e = $('#' + id); e && (e.onclick = () => { closeModal(); f(); }); };
+    b('m1', () => startLesson(nk[0], nk[1])); b('m2', () => go('learn')); bindChest(chest, 'Lesson mastered!', () => go('learn'));
+  });
+  SFX.win(); speak(`${msg || "You've got it!"} ${RECAP[les.id] ? 'Remember! ' + RECAP[les.id] : ''}`);
+}
+function finishPractice(ok) {
+  hush();
+  if (ok) {
+    const st = skState(R.skill), first = !st.got;
+    st.got = today(); st.check = addDays(1); P.tickets += first ? 3 : 1; save();
+    if (R.ctx) return markLessonDone(R.ctx.li, R.ctx.ki, R.ctx.stars, "You've got it!");
+    modal(`${dance()}<h2>You've got it!</h2><p><b>${esc(SKILL_INFO[R.skill])}</b> is in your brain now. Tomorrow I'll check it stuck.</p><p class="mute">+${first ? 3 : 1} tickets</p><button class="primary" id="m1">Home</button>`, () => $('#m1').onclick = () => { closeModal(); go('home'); });
+    SFX.win(); return speak("You've got it! Tomorrow I'll check that it stuck.");
+  }
+  save();
+  modal(`<h2>Great effort!</h2><p>Practice makes perfect. We'll keep practising <b>${esc(SKILL_INFO[R.skill])}</b> next time.</p><button class="primary" id="m1">OK</button>`, () => $('#m1').onclick = () => { closeModal(); go(R.ctx ? 'learn' : 'home'); });
+  speak("Great effort! Practice makes perfect. We'll keep going next time.");
+}
+
+// ---------- next-day memory checks + practice corner ----------
+const dueChecks = () => Object.entries(P.sk).filter(([, s]) => s.got && !s.mastered && s.check && s.check <= today()).map(([k]) => k);
+function needPractice() {
+  const out = [];
+  LEVELS.forEach(L => L.lessons.forEach(les => { const sk = SKILL_OF[les.id]; if (sk && P.done[lkey(L, les)] && !skState(sk).got && !out.includes(sk)) out.push(sk); }));
+  return out;
+}
+function startCheck() {
+  const plan = dueChecks().slice(0, 3).flatMap(k => [{ skill: k, d: 2 }, { skill: k, d: 2 }]), f = plan.shift();
+  R = { kind: 'check', plan, results: [], steps: [{ ...SkillGen.item(f.skill, f.d), skill: f.skill }], title: 'Memory check', sub: 'Did it stick?', back: 'home' };
+  runSteps();
+}
+function finishCheck() {
+  hush();
+  const by = {}; R.results.forEach(r => (by[r.skill] = by[r.skill] || []).push(r.ok));
+  const good = [], again = [];
+  for (const [k, oks] of Object.entries(by)) { const s = skState(k); if (oks.every(Boolean)) { s.mastered = today(); P.tickets += 1; good.push(k); } else { s.got = null; s.d = 1; again.push(k); } }
+  save();
+  modal(`${good.length ? dance() : ''}<h2>Memory check done!</h2>${good.length ? `<p>Remembered for keeps: <b>${good.map(k => esc(SKILL_INFO[k])).join(', ')}</b></p>` : ''}${again.length ? `<p>Let's practise a little more: <b>${again.map(k => esc(SKILL_INFO[k])).join(', ')}</b></p>` : ''}
+    <div class="row" style="justify-content:center">${again.length ? '<button class="primary" id="m1">Practise now</button>' : ''}<button id="m2">Home</button></div>`, () => {
+    const b = (id, f) => { const e = $('#' + id); e && (e.onclick = () => { closeModal(); f(); }); };
+    b('m1', () => startPractice(again[0])); b('m2', () => go('home'));
+  });
+  speak(good.length && !again.length ? 'Wow! You remembered everything!' : good.length ? 'Good remembering! A few things need a little more practice.' : "That's okay. Let's practise those again.");
+}
+function startPracticeCorner() { const d = dueChecks(), n = needPractice(); if (d.length) return startCheck(); if (n.length) return startPractice(n[0]); if (P.review.length) return startReview(); }
+
+// ---------- Find my level (the app places each child) ----------
+const PLACE_ORDER = ['names', 'move-r', 'move-b', 'move-q', 'move-k', 'move-n', 'move-p', 'capture', 'values', 'check', 'threat', 'safe', 'freetrap', 'guess', 'mate1', 'fork2'];
+function startPlacement() {
+  const plan = PLACE_ORDER.flatMap(k => [{ skill: k, d: k === 'names' ? 1 : 2 }, { skill: k, d: k === 'names' ? 1 : 2 }]), f = plan.shift();
+  R = { kind: 'placement', plan, results: [], steps: [{ ...SkillGen.item(f.skill, f.d), skill: f.skill }], title: 'Find my level', sub: 'Show Hoot what you know!', back: 'home' };
+  runSteps();
+  setTimeout(() => speak("Let's find your level! Just do your best. It's okay not to know everything."), 200);
+}
+function placementStop() {
+  const blocks = []; for (let i = 0; i + 1 < R.results.length; i += 2) blocks.push(R.results[i].ok + R.results[i + 1].ok);
+  const last = blocks[blocks.length - 1], prev = blocks[blocks.length - 2];
+  return R.results.length % 2 === 0 && blocks.length && (last === 0 || (last <= 1 && prev !== undefined && prev <= 1));
+}
+function finishPlacement() {
+  hush();
+  const passed = new Set(); for (let i = 0; i + 1 < R.results.length; i += 2) if (R.results[i].ok && R.results[i + 1].ok) passed.add(R.results[i].skill);
+  passed.forEach(k => Object.assign(skState(k), { got: today(), check: addDays(1), d: 2 }));
+  let stop = false;
+  for (const L of LEVELS) {
+    if (stop) break;
+    let pending = [];
+    for (const les of L.lessons) {
+      if (les.test) { stop = true; break; }
+      const sk = SKILL_OF[les.id];
+      if (!sk) { pending.push(les); continue; }
+      if (!passed.has(sk)) { stop = true; break; }
+      [...pending, les].forEach(x => { const key = lkey(L, x); if (!P.done[key]) P.done[key] = { stars: 2, date: today() }; }); pending = [];
+    }
+  }
+  P.placed = today(); P.tickets += 3; save();
+  const nx = nextLesson(), where = nx ? `${LEVELS[nx[0]].lessons[nx[1]].title} in ${Art.LANDS[nx[0]].name}` : 'the very end';
+  modal(`${dance()}<h2>Found your level!</h2><p>You already know <b>${passed.size}</b> skill${passed.size === 1 ? '' : 's'}. Your adventure starts at:</p><div class="recap"><b>${esc(where)}</b></div><p class="mute">+3 tickets</p><button class="primary pulse" id="m1">Let's go!</button>`, () => $('#m1').onclick = () => { closeModal(); go('learn'); });
+  speak(`Brilliant! You already know ${passed.size} skills. Let's start your adventure!`);
+}
+
+// ---------- "Wait, think ahead!" guard for real games ----------
+const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+function blunderCheck(s, m) {
+  const me = s.turn, after = E.make(s, m), replies = E.legal(after), gain = m.cap ? VALUE[m.cap.toLowerCase()] : 0;
+  const mate = replies.find(r => E.status(E.make(after, r)) === 'mate');
+  if (mate) return { reply: mate, text: 'Careful! After that move, black could checkmate you!' };
+  let worst = null;
+  for (const r of replies) {
+    if (!r.cap) continue;
+    const victim = r.cap.toLowerCase(), cap = r.piece.toLowerCase(); if (VALUE[victim] < 3) continue;
+    const back = E.attacked(E.make(after, r), r.to, me);
+    if ((!back || VALUE[victim] > VALUE[cap]) && VALUE[victim] > gain && (!worst || VALUE[victim] > VALUE[worst.cap.toLowerCase()])) worst = r;
+  }
+  return worst ? { reply: worst, text: `Wait! Think ahead: after that move, the black ${PN2[worst.piece.toLowerCase()]} can capture your ${PN2[worst.cap.toLowerCase()]} on ${SQ(worst.to)}.` } : null;
+}
+function guardPrompt(B, s, m, w, proceed, cancel) {
+  P.guardStats.warned++; save();
+  B.s = E.make(s, m); B.last = [m.from, m.to]; B.arrows = [[w.reply.from, w.reply.to]]; B.render();
+  modal(`<h2>Wait! Think ahead</h2>${THINK3()}<p>${esc(w.text)}</p><div class="row" style="justify-content:center"><button class="primary" id="g1">Think again</button><button id="g2">Move anyway</button></div>`, () => {
+    $('#g1').onclick = () => { P.guardStats.rethought++; save(); closeModal(); B.s = s; B.last = null; B.arrows = []; B.render(); speak('Good thinking! Look, Safe, Then.'); cancel && cancel(); };
+    $('#g2').onclick = () => { closeModal(); B.arrows = []; proceed(); };
+  });
+  owlMood('sad'); speak(w.text);
+}
+{
+  const _gm = gameMove;
+  gameMove = m => {
+    if (G.over || G.busy) return;
+    if (!G.friend && G.s.turn !== G.color) return;
+    if (P.guardOn !== false && !G.friend && G.bot.lvl <= 4) { const w = blunderCheck(G.s, m); if (w) return guardPrompt(G.board, G.s, m, w, () => { G.board.s = G.s; _gm(m); }); }
+    _gm(m);
+  };
+  const _sg = startGame;
+  startGame = () => { _sg(); if (!G.friend && P.guardOn !== false && G.bot.lvl <= 4) { const room = $('.side .room'); room && room.insertAdjacentHTML('beforebegin', THINK3()); } };
+  const _eg = endGame;
+  endGame = (winner, how) => {
+    _eg(winner, how);
+    if (G.friend) return;
+    const lvl = G.bot.lvl, run = P.botRun[lvl] = P.botRun[lvl] || { w: 0, l: 0 };
+    if (winner === G.color) { run.w++; run.l = 0; if (run.w >= 2 && lvl < 6) { playPick.lvl = lvl + 1; run.w = 0; setTimeout(() => toast(`You're ready for ${BOTS[lvl].name}!`), 900); } }
+    else if (winner) { run.l++; run.w = 0; if (run.l >= 3 && lvl > 1) { playPick.lvl = lvl - 1; run.l = 0; setTimeout(() => toast(`Let's practise with ${BOTS[lvl - 2].name} for a bit.`), 900); } }
+    save();
+  };
+}
+
+// ---------- Think-Ahead Battle ----------
+function startBattle(li, ki) {
+  const files = shuffle([0, 1, 2, 3, 5, 6, 7]).slice(0, 4), b = new Array(64).fill(null);
+  files.forEach(f => b[8 + f] = 'p'); b[4] = 'k'; b[60] = 'K'; b[56] = 'R'; b[57] = 'N';
+  let s = { b, turn: 'w', castle: '', ep: -1 }, over = false, busy = false, warnings = 0, moves = 0;
+  document.body.classList.add('focus');
+  main.innerHTML = `<div class="lhead"><button class="ghost" id="back" aria-label="Back">${ic('back')}</button><div><small class="mute">Think-Ahead Tower</small><h2>Think-Ahead Battle</h2></div></div>
+  <div class="stage"><div id="bb"></div><div class="side">${THINK3()}<div class="room"><div class="chalk"><p id="say">Capture all 4 black pawns. Keep your rook and knight safe!</p></div>${OWL}</div>
+  <div class="status" id="status"></div><div class="row"><span class="pill" id="pl">Pawns left: 4</span><button id="rs" style="margin-left:auto">Restart</button></div></div></div>`;
+  $('#back').onclick = () => go('learn'); $('#rs').onclick = () => startBattle(li, ki);
+  const B = Board($('#bb'), { onMove: m => {
+    if (over || busy) return;
+    const w = blunderCheck(s, m);
+    if (w) { warnings++; return guardPrompt(B, s, m, w, () => doMove(m)); }
+    doMove(m);
+  } });
+  Object.assign(B, { s, mode: 'move', mover: 'w' }); B.render();
+  const pawns = () => s.b.filter(p => p === 'p').length;
+  async function doMove(m) {
+    s = E.make(s, m); B.s = s; B.last = [m.from, m.to]; (m.cap ? SFX.cap : SFX.move)(); B.render(); moves++;
+    $('#pl').textContent = `Pawns left: ${pawns()}`;
+    if (!pawns() || E.status(s) === 'mate') return win();
+    busy = true; status('Black is thinking…'); await sleep(450);
+    const r = E.bestMove(s, 3); if (!r) { busy = false; return win(); }
+    await B.slideMove(r, 400); s = E.make(s, r); B.s = s; B.last = [r.from, r.to]; (r.cap ? SFX.cap : SFX.move)(); B.render(); busy = false;
+    if (r.cap) return lose(`Oh no! The black ${PN2[r.piece.toLowerCase()]} captured your ${PN2[r.cap.toLowerCase()]}. Nothing was protecting it.`);
+    if (r.promo) return lose('A black pawn reached the end and became a queen. Stop the pawns before they get too far!');
+    if (E.status(s) === 'mate') return lose('Checkmate! Watch out for your own king too.');
+    if (moves > 60) return lose("Time's up! Try to capture the pawns a little faster.");
+    status(E.inCheck(s) ? 'Check! Keep your king safe.' : 'Your move. Look, Safe, Then!');
+  }
+  function win() {
+    over = true; B.mode = 'none'; B.render(); SFX.win(); burst();
+    P.tickets += 2; save();
+    markLessonDone(li, ki, warnings === 0 ? 3 : warnings <= 2 ? 2 : 1, warnings === 0 ? 'Perfect battle! You thought ahead every move!' : 'You won the battle!');
+  }
+  function lose(text) {
+    over = true; B.mode = 'none'; B.render(); owlMood('sad');
+    modal(`<h2>Not this time!</h2><p>${esc(text)}</p>${THINK3()}<div class="row" style="justify-content:center"><button class="primary" id="m1">Try again</button><button id="m2">Map</button></div>`, () => { $('#m1').onclick = () => { closeModal(); startBattle(li, ki); }; $('#m2').onclick = () => { closeModal(); go('learn'); }; });
+    speak(text + ' Try again. Remember: Look, Safe, Then!');
+  }
+  speak('Capture all four black pawns, and keep your rook and knight safe. Before every move: Look, Safe, Then!');
+}
+
+// ---------- tickets: arcade time is earned by learning ----------
+function spendTicket(play) {
+  if (P.freeArcade || P.tickets > 0) { if (!P.freeArcade) { P.tickets--; save(); } return play(); }
+  modal(`<h2>You need a ticket!</h2><p>Arcade games cost one ticket. Earn tickets by learning: finish a lesson or fill a Got-it meter.</p><div class="ticketbig">${ic('ticket')} 0</div><div class="row" style="justify-content:center"><button class="primary" id="m1">Learn now</button><button id="m2">Not now</button></div>`, () => {
+    $('#m1').onclick = () => { closeModal(); const nx = nextLesson(); if (dueChecks().length || needPractice().length) startPracticeCorner(); else if (nx) startLesson(nx[0], nx[1]); else go('learn'); };
+    $('#m2').onclick = closeModal;
+  });
+  speak('You need a ticket for the arcade. Learn a little chess to earn one!');
+}
+{
+  const _rt = renderTop;
+  renderTop = () => { _rt(); const st = $('#stats'); st && st.insertAdjacentHTML('afterbegin', `<span class="chip tix" title="Arcade tickets">${ic('ticket')} ${P.freeArcade ? '∞' : P.tickets}</span>`); };
+}
+
+// ---------- screens: home, map, report, settings ----------
+{
+  const _home = VIEWS.home;
+  VIEWS.home = () => {
+    _home();
+    const d = dueChecks().length, n = needPractice().length, total = d + n + P.review.length, pr = $('#practice');
+    if (total) {
+      const html = `<button class="practice" id="practice" data-say="Practice corner"><span class="pface">${castFace('hoot')}</span><span><b>Practice corner</b><small>${d ? `${d} memory check${d > 1 ? 's' : ''} today. ` : ''}${n ? `${n} skill${n > 1 ? 's' : ''} to practise. ` : ''}${P.review.length ? `${P.review.length} thing${P.review.length > 1 ? 's' : ''} to remember.` : ''}</small></span></button>`;
+      if (pr) pr.outerHTML = html; else $('.hello', main)?.insertAdjacentHTML('afterend', html);
+      $('#practice').onclick = startPracticeCorner;
+    }
+    if (!P.placed && Object.keys(P.done).length < 3) {
+      $('.hello', main)?.insertAdjacentHTML('afterend', `<button class="placebar" id="placebtn" data-say="Find my level"><span class="pface">${castFace('hoot')}</span><span><b>Find my level</b><small>Already know some chess? Show Hoot, and skip what you know!</small></span></button>`);
+      $('#placebtn').onclick = startPlacement;
+    }
+  };
+  const _learn = VIEWS.learn;
+  VIEWS.learn = () => {
+    _learn();
+    $('.sec', main)?.insertAdjacentHTML('beforeend', `<button class="ghost" id="placebtn2">${ic('hint')} Find my level</button>`);
+    $('#placebtn2') && ($('#placebtn2').onclick = startPlacement);
+    $$('.mnode', main).forEach(b => {
+      const les = LEVELS[+b.dataset.l].lessons[+b.dataset.k], sk = SKILL_OF[les.id]; if (!sk) return;
+      const st = skState(sk);
+      if (st.mastered) b.classList.add('mastered');
+      else if (b.classList.contains('done') && !st.got) b.insertAdjacentHTML('beforeend', '<span class="needp">Practise</span>');
+    });
+  };
+  const _rep = VIEWS.report;
+  VIEWS.report = () => {
+    _rep();
+    const rows = Object.keys(SKILL_INFO).map(k => { const s = skState(k), acc = s.items ? Math.round(100 * s.right / s.items) : null;
+      const label = s.mastered ? 'Mastered' : s.got ? 'Got it' : s.items ? 'Practising' : 'Not started';
+      return `<tr><td>${esc(SKILL_INFO[k])}</td><td><span class="pill st-${label.replace(' ', '')}">${label}</span></td><td>${acc === null ? '–' : acc + '% of ' + s.items}</td></tr>`; }).join('');
+    const g = P.guardStats, think = g.warned ? Math.round(100 * g.rethought / g.warned) : null;
+    main.insertAdjacentHTML('beforeend', `<div class="grid2" style="margin-top:18px"><div class="card"><h3>Skills, step by step</h3><p class="mute" style="margin:4px 0 10px">A skill is <b>Got it</b> after 4 right in a row, and <b>Mastered</b> when it is still right the next day.</p><table class="lb stack"><thead><tr><th>Skill</th><th>Status</th><th>Right first time</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="card"><h3>Thinking ahead in real games</h3><p>${g.warned ? `Hoot warned about a risky move <b>${g.warned}</b> time${g.warned > 1 ? 's' : ''}. ${esc(kid())} stopped to think again <b>${think}%</b> of the time.` : 'No risky moves spotted in games yet.'}</p>
+      <p class="mute">The goal is fewer warnings over time: that means ${esc(kid())} is checking "Look, Safe, Then" before moving.</p>${P.placed ? `<p class="mute">Level found on ${esc(P.placed)}.</p>` : ''}</div></div>`);
+  };
+  const _set = VIEWS.settings;
+  VIEWS.settings = () => {
+    _set();
+    main.querySelector('.grid2')?.insertAdjacentHTML('beforeend', `<div class="card"><h3>Learning rules</h3>
+      <label class="row" style="margin:8px 0"><input type="checkbox" id="gon" ${P.guardOn !== false ? 'checked' : ''} style="width:auto;min-height:auto"> "Wait, think ahead" helper in games (against the first four bots)</label>
+      <label class="row" style="margin:8px 0"><input type="checkbox" id="farc" ${P.freeArcade ? 'checked' : ''} style="width:auto;min-height:auto"> Arcade games without tickets</label>
+      <button id="replace">Run "Find my level" again</button></div>`);
+    $('#gon').onchange = e => { P.guardOn = e.target.checked; save(); };
+    $('#farc').onchange = e => { P.freeArcade = e.target.checked; save(); };
+    $('#replace').onclick = startPlacement;
+  };
+}
 
 window.__state = () => ({ R, P });
 renderTop(); route();
