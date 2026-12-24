@@ -451,6 +451,292 @@ button:disabled{box-shadow:none}
 <div class="app"><header class="top"><a class="brand" href="#home"></a><div id="stats" class="row" style="flex-wrap:nowrap;gap:8px"></div></header>
 <nav class="nav" id="nav" aria-label="Main"></nav><main id="main"></main></div>
 <script>
+/* Family Pass: one pass unlocks the full version of Curious Minds and Little Knights Chess on this device.
+   Shared, self-contained file: the same copy goes into both apps (curious-minds/pass.js and Chess/src/pass.js).
+   - No child data: the pass is an unlock code signed by us. The app checks the signature on the device.
+   - Both apps live on the same web address, so a code entered in one app unlocks the other on that device.
+   - CONFIG.enforce = false keeps everything open (today). Grown-ups can preview the locks with ?fp=preview
+     on the web address, and turn the preview off with ?fp=off. */
+(function () {
+  'use strict';
+  var CONFIG = {
+    enforce: false,          // switch to true on launch day: Plus parts then need a pass
+    salesOpen: false,        // switch to true once the Paddle checkout is approved
+    checkout: { month: '', year: '', life: '' },   // Paddle checkout links, one per plan
+    prices: { month: 'US$3.99 a month', year: 'US$29.99 a year', life: 'US$49 once (founding families)' },
+    site: 'https://accb28102025-bot.github.io/curious-minds/family-pass/',
+    refreshUrl: '',          // later: the unlock service that renews monthly and yearly codes
+    publicKey: { kty: 'EC', crv: 'P-256', x: '3iSsF5KMimg2GuKXT7P_rlfK59PRWmrQNvJigf1dU9A', y: 'HWHJ9rvdLXy-iOqfeJA9kNIWKQH6R0rJTksma2k_z2w' }
+  };
+  var KEY = 'familyPass.v1', PREVIEW = 'familyPass.preview', DAY = 864e5;
+  var PLAN_NAME = { month: 'Monthly', year: 'Yearly', life: 'Lifetime' };
+
+  function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch (e) {} }
+  function read(k) { try { var v = localStorage.getItem(k); return v && v.charAt(0) === '{' ? JSON.parse(v) : v; } catch (e) { return null; } }
+
+  // ?fp=preview / ?fp=off on the address turns the local preview of the locks on or off
+  try { var q = /[?&]fp=(preview|off)\b/.exec(location.search); if (q) store(PREVIEW, q[1] === 'preview' ? '1' : null); } catch (e) {}
+
+  function previewing() { return read(PREVIEW) === '1'; }
+  function enforced() { return CONFIG.enforce || previewing(); }
+  function current() {
+    var s = read(KEY);
+    if (!s || typeof s !== 'object' || !s.code) return null;
+    if (s.x && s.x * DAY + DAY <= Date.now()) return null;   // expired (codes run to the end of their last day)
+    return s;
+  }
+  function has() { return !!current(); }
+  function locked() { return enforced() && !has(); }
+
+  // ---- codes: FP1.<payload>.<signature>, both base64url; payload = {v, id, p: month|year|life, x: expiry day (0 = never), d: issue day}
+  function b64uToBytes(s) {
+    s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '=';
+    var bin = atob(s), out = new Uint8Array(bin.length); for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i); return out;
+  }
+  function clean(code) { return String(code || '').replace(/\s+/g, ''); }
+  function parse(code) {
+    var parts = clean(code).split('.');
+    if (parts.length !== 3 || parts[0] !== 'FP1') return null;
+    try { var p = JSON.parse(new TextDecoder().decode(b64uToBytes(parts[1]))); return p && p.v === 1 && PLAN_NAME[p.p] ? { payload: parts[1], sig: parts[2], data: p } : null; } catch (e) { return null; }
+  }
+  var keyP = null;
+  function pubKey() {
+    if (!keyP) keyP = crypto.subtle.importKey('jwk', CONFIG.publicKey, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['verify']);
+    return keyP;
+  }
+  function verify(code) {
+    var c = parse(code);
+    if (!c) return Promise.resolve({ ok: false, why: 'That does not look like a Family Pass code. Check that the whole code was copied.' });
+    if (!window.crypto || !crypto.subtle) return Promise.resolve({ ok: false, why: 'This browser cannot check codes. Open the app from its web address (https) and try again.' });
+    return pubKey().then(function (k) {
+      return crypto.subtle.verify({ name: 'ECDSA', hash: 'SHA-256' }, k, b64uToBytes(c.sig), new TextEncoder().encode(c.payload));
+    }).then(function (good) {
+      if (!good) return { ok: false, why: 'That code is not valid. Check that the whole code was copied.' };
+      if (c.data.x && c.data.x * DAY + DAY <= Date.now()) return { ok: false, why: 'That code has expired. Use the newest code from your email.' };
+      return { ok: true, data: c.data };
+    }, function () { return { ok: false, why: 'The code could not be checked on this device.' }; });
+  }
+  function redeem(code) {
+    return verify(code).then(function (r) {
+      if (r.ok) { store(KEY, { code: clean(code), id: r.data.id, p: r.data.p, x: r.data.x, at: Date.now() }); fire(); }
+      return r;
+    });
+  }
+  function forget() { store(KEY, null); fire(); }
+  // re-check the saved code once per start, so a hand-edited value cannot unlock anything
+  (function recheck() {
+    var s = read(KEY); if (!s || typeof s !== 'object' || !s.code) return;
+    verify(s.code).then(function (r) { if (!r.ok && !/browser|device/.test(r.why || '')) { store(KEY, null); fire(); } else maybeRefresh(s); });
+  })();
+  function maybeRefresh(s) {
+    if (!CONFIG.refreshUrl || !s.x || s.x * DAY - Date.now() > 10 * DAY || !navigator.onLine) return;
+    fetch(CONFIG.refreshUrl + '?id=' + encodeURIComponent(s.id)).then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && j.code) redeem(j.code); }).catch(function () {});
+  }
+  var listeners = [];
+  function onChange(fn) { listeners.push(fn); }
+  function fire() { listeners.forEach(function (f) { try { f(has()); } catch (e) {} }); }
+
+  // ---- screens -------------------------------------------------------------------------------------------
+  var css = '.fp-veil{position:fixed;inset:0;z-index:9999;background:rgba(20,24,40,.55);display:flex;align-items:center;justify-content:center;padding:16px;-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}' +
+    '.fp-box{background:#fff;color:#1f2433;border-radius:24px;max-width:460px;width:100%;max-height:92vh;overflow:auto;padding:24px 22px;box-shadow:0 20px 60px rgba(0,0,0,.3);font-family:inherit;text-align:center}' +
+    '.fp-box h2{margin:6px 0 8px;font-size:24px;line-height:1.2}.fp-box p{margin:6px 0;line-height:1.45}.fp-mute{color:#5d6478;font-size:14px}' +
+    '.fp-art{font-size:56px;line-height:1}.fp-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:16px}' +
+    '.fp-btn{font:inherit;font-weight:800;font-size:17px;border:0;border-radius:16px;padding:12px 20px;min-height:50px;cursor:pointer;background:#eef1f7;color:#1f2433}' +
+    '.fp-btn.go{background:linear-gradient(#ffb02e,#f08c00);color:#fff;box-shadow:0 4px 0 #c86f00}.fp-btn.ok{background:linear-gradient(#34c38f,#16a36a);color:#fff;box-shadow:0 4px 0 #0e7f52}' +
+    '.fp-btn:disabled{opacity:.5;cursor:default}.fp-x{float:right;background:none;border:0;font-size:26px;line-height:1;cursor:pointer;color:#5d6478;padding:0 4px}' +
+    '.fp-keys{display:grid;grid-template-columns:repeat(3,64px);gap:10px;justify-content:center;margin:14px 0 6px}.fp-keys button{font:inherit;font-size:26px;font-weight:800;height:64px;border-radius:16px;border:2px solid #dfe4ee;background:#f7f9fc;cursor:pointer;color:#1f2433}' +
+    '.fp-said{font-size:20px;font-weight:800;margin:8px 0}.fp-got{letter-spacing:10px;font-size:26px;font-weight:800;min-height:34px}' +
+    '.fp-plans{text-align:left;margin:14px 0;display:grid;gap:8px}.fp-plan{display:flex;align-items:center;gap:10px;border:2px solid #e6eaf2;border-radius:16px;padding:10px 12px}.fp-plan b{flex:1}' +
+    '.fp-plan a{font-weight:800;text-decoration:none;background:#16a36a;color:#fff;border-radius:12px;padding:8px 12px;white-space:nowrap}' +
+    '.fp-list{text-align:left;margin:10px 0 0;padding-left:20px;line-height:1.5}.fp-code{width:100%;box-sizing:border-box;font:13px/1.4 monospace;border:2px solid #dfe4ee;border-radius:12px;padding:10px;margin-top:8px;min-height:70px;resize:vertical;color:#1f2433;background:#fff}' +
+    '.fp-msg{min-height:22px;font-weight:700;margin-top:8px}.fp-msg.bad{color:#c0392b}.fp-msg.good{color:#11845b}.fp-links{margin-top:14px;font-size:13px}.fp-links a{color:#2f5ea8;margin:0 6px}' +
+    '.fp-badge{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:800;background:#fff3d6;color:#9a5b00;border-radius:999px;padding:2px 8px;vertical-align:middle}' +
+    '.fp-card{text-align:left}.fp-card .fp-code{min-height:56px}';
+  function addCss() { if (document.getElementById('fp-css')) return; var s = document.createElement('style'); s.id = 'fp-css'; s.textContent = css; document.head.appendChild(s); }
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { if (k === 'text') e.textContent = attrs[k]; else if (k === 'html') e.innerHTML = attrs[k]; else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]); else e.setAttribute(k, attrs[k]); });
+    (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  var veil = null;
+  function close() { if (veil) { veil.remove(); veil = null; } }
+  function show(kids) {
+    addCss(); close();
+    var box = el('div', { class: 'fp-box', role: 'dialog', 'aria-modal': 'true' }, kids);
+    veil = el('div', { class: 'fp-veil' }, [box]);
+    veil.addEventListener('click', function (e) { if (e.target === veil) close(); });
+    document.body.appendChild(veil);
+    return box;
+  }
+  window.addEventListener('hashchange', close); window.addEventListener('popstate', close);
+  var NUMW = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'];
+
+  // Grown-ups check: tap three numbers written as words (young children cannot read them yet).
+  function gate(onPass, onCancel) {
+    var want = [], got = [];
+    while (want.length < 3) { var n = 1 + Math.floor(Math.random() * 9); if (want.indexOf(n) < 0) want.push(n); }
+    var said = el('div', { class: 'fp-said', text: want.map(function (n) { return NUMW[n]; }).join(', ') });
+    var shown = el('div', { class: 'fp-got', text: '' });
+    var keys = el('div', { class: 'fp-keys' });
+    [1, 2, 3, 4, 5, 6, 7, 8, 9].sort(function () { return Math.random() - 0.5; }).forEach(function (n) {
+      keys.appendChild(el('button', { text: String(n), 'aria-label': String(n), onclick: function () {
+        got.push(n); shown.textContent = got.join('');
+        if (got.length === want.length) {
+          if (got.join() === want.join()) { close(); onPass(); }
+          else setTimeout(function () { gate(onPass, onCancel); }, 350);
+        }
+      } }));
+    });
+    show([el('button', { class: 'fp-x', 'aria-label': 'Close', text: '×', onclick: function () { close(); if (onCancel) onCancel(); } }),
+      el('div', { class: 'fp-art', text: '🔐' }), el('h2', { text: 'For grown-ups' }),
+      el('p', { class: 'fp-mute', text: 'Tap these numbers in order:' }), said, shown, keys]);
+  }
+
+  // The parent's page: what the pass includes, prices, buy links, and the place to type a code.
+  function parentPanel(after) {
+    var msg = el('div', { class: 'fp-msg' }), area = el('textarea', { class: 'fp-code', placeholder: 'Paste your Family Pass code here', 'aria-label': 'Family Pass code' });
+    var s = current();
+    var plans = el('div', { class: 'fp-plans' });
+    ['month', 'year', 'life'].forEach(function (p) {
+      var link = CONFIG.salesOpen && CONFIG.checkout[p] ? el('a', { href: CONFIG.checkout[p], target: '_blank', rel: 'noopener', text: 'Buy' }) : null;
+      plans.appendChild(el('div', { class: 'fp-plan' }, [el('b', { text: PLAN_NAME[p] }), el('span', { text: CONFIG.prices[p] }), link]));
+    });
+    var unlock = el('button', { class: 'fp-btn ok', text: 'Unlock', onclick: function () {
+      unlock.disabled = true; msg.className = 'fp-msg'; msg.textContent = 'Checking…';
+      redeem(area.value).then(function (r) {
+        unlock.disabled = false;
+        if (!r.ok) { msg.className = 'fp-msg bad'; msg.textContent = r.why; return; }
+        msg.className = 'fp-msg good'; msg.textContent = 'Unlocked! Thank you for supporting Curious Minds.';
+        setTimeout(function () { close(); if (after) after(true); }, 1200);
+      });
+    } });
+    show([el('button', { class: 'fp-x', 'aria-label': 'Close', text: '×', onclick: function () { close(); if (after) after(has()); } }),
+      el('div', { class: 'fp-art', text: '🌟' }), el('h2', { text: 'Family Pass' }),
+      s ? el('p', { class: 'fp-msg good', text: 'This device has the ' + PLAN_NAME[s.p] + ' pass' + (s.x ? ', valid until ' + new Date(s.x * DAY).toLocaleDateString() : '') + '.' }) : null,
+      el('p', { text: 'One pass unlocks everything in Curious Minds and Little Knights Chess, for every child in your family.' }),
+      el('ul', { class: 'fp-list' }, [el('li', { text: 'All lessons in every Curious Minds module and the full Music Studio' }), el('li', { text: 'Every land in Little Knights, the Think-Ahead Tower, all games and unlimited puzzles' }),
+        el('li', { text: 'No ads, ever. We collect nothing about your child.' })]),
+      plans,
+      CONFIG.salesOpen ? el('p', { class: 'fp-mute', text: 'After paying you get a code by email. Paste it below on each of your family’s devices.' }) : el('p', { class: 'fp-mute', text: 'The Family Pass is not on sale yet. If you already have a code, paste it below.' }),
+      area, el('div', { class: 'fp-row' }, [unlock]), msg,
+      el('div', { class: 'fp-links' }, [el('a', { href: CONFIG.site, target: '_blank', rel: 'noopener', text: 'About the pass' }), el('a', { href: CONFIG.site + 'privacy.html', target: '_blank', rel: 'noopener', text: 'Privacy' }),
+        el('a', { href: CONFIG.site + 'terms.html', target: '_blank', rel: 'noopener', text: 'Terms' }), el('a', { href: CONFIG.site + 'refunds.html', target: '_blank', rel: 'noopener', text: 'Refunds' })])]);
+  }
+
+  // What a child sees when they tap a Plus part. opts: { what: 'name of the part', say: fn(text), done: fn(unlocked) }
+  function lockScreen(opts) {
+    opts = opts || {};
+    var line = 'This part is in the Family Pass. Ask a grown-up to unlock it!';
+    if (opts.say) try { opts.say(line); } catch (e) {}
+    show([el('div', { class: 'fp-art', text: '⭐' }), el('h2', { text: opts.what || 'Family Pass' }),
+      el('p', { text: 'This part is in the Family Pass. Ask a grown-up to unlock it!' }),
+      el('div', { class: 'fp-row' }, [el('button', { class: 'fp-btn', text: 'OK', onclick: function () { close(); if (opts.done) opts.done(false); } }),
+        el('button', { class: 'fp-btn go', text: 'Grown-ups', onclick: function () { gate(function () { parentPanel(opts.done); }, function () { if (opts.done) opts.done(false); }); } })])]);
+  }
+  // Runs fn now if the part is open, otherwise shows the lock screen (and runs fn after a successful unlock).
+  function guard(what, fn, say) { if (!locked()) return fn(); lockScreen({ what: what, say: say, done: function (ok) { if (ok && !locked()) fn(); } }); }
+
+  // A card for the apps' grown-up settings (already behind their own grown-ups check). Empty while the pass is not in use.
+  function settingsCard() {
+    if (!enforced() && !has()) return null;
+    addCss();
+    var s = current();
+    var card = el('div', { class: 'fp-card' }, [el('h3', { text: '🌟 Family Pass' + (previewing() && !CONFIG.enforce ? ' (preview)' : '') }),
+      el('p', { text: s ? 'Unlocked: ' + PLAN_NAME[s.p] + ' pass' + (s.x ? ', valid until ' + new Date(s.x * DAY).toLocaleDateString() : '') + '.' : 'Not unlocked on this device. The free version stays free.' }),
+      el('div', { class: 'fp-row', style: 'justify-content:flex-start' }, [el('button', { class: 'fp-btn go', text: s ? 'Pass details' : 'Get or enter a pass', onclick: function () { parentPanel(function () { location.reload(); }); } }),
+        s ? el('button', { class: 'fp-btn', text: 'Remove from this device', onclick: function () { if (confirm('Remove the Family Pass from this device? You can enter the code again later.')) { forget(); location.reload(); } } }) : null])]);
+    return card;
+  }
+  function badge() { addCss(); return '<span class="fp-badge">⭐ Pass</span>'; }
+
+  window.FamilyPass = { CONFIG: CONFIG, has: has, locked: locked, enforced: enforced, previewing: previewing, current: current, verify: verify, redeem: redeem, forget: forget,
+    onChange: onChange, gate: gate, parentPanel: parentPanel, lockScreen: lockScreen, guard: guard, settingsCard: settingsCard, badge: badge, close: close };
+})();
+
+/* Shared celebrations for Curious Minds and Little Knights: paper confetti, a star burst and a big "Well done!" card.
+   Celebrate.confetti(opts)   paper confetti from the top (opts.n pieces, opts.from = {x, y} for a burst from a point)
+   Celebrate.big(title, sub)  a bouncing card in the middle of the screen with stars; returns a promise when it closes
+   Respects "reduce motion": then only the card shows, without moving pieces. */
+(function (root) {
+  'use strict';
+  var COLORS = ['#ff5c8a', '#ffd23f', '#4f8cff', '#2fbf71', '#b45cff', '#ff8a3d', '#1fa2c7'];
+  var reduce = function () { try { return root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) { return false; } };
+  var cv = null, ctx = null, parts = [], raf = 0;
+  function canvas() {
+    if (!cv) {
+      cv = document.createElement('canvas'); cv.className = 'cel-canvas'; cv.setAttribute('aria-hidden', 'true');
+      cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:9998';
+      ctx = cv.getContext('2d');
+    }
+    if (!cv.parentNode) document.body.appendChild(cv);
+    var d = Math.min(2, root.devicePixelRatio || 1);
+    cv.width = innerWidth * d; cv.height = innerHeight * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+    return ctx;
+  }
+  function tick() {
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    parts = parts.filter(function (p) { return p.life > 0 && p.y < innerHeight + 40; });
+    parts.forEach(function (p) {
+      p.vy += p.g; p.vx *= 0.99; p.vy *= 0.99; p.x += p.vx + Math.sin(p.t) * p.sway; p.y += p.vy; p.t += 0.08; p.r += p.vr; p.life--;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(p.r); ctx.globalAlpha = Math.min(1, p.life / 30); ctx.fillStyle = p.c;
+      if (p.k === 0) { ctx.scale(1, Math.abs(Math.cos(p.t * 1.6))); ctx.fillRect(-p.s, -p.s * 0.6, p.s * 2, p.s * 1.2); }
+      else if (p.k === 1) { ctx.beginPath(); ctx.arc(0, 0, p.s * 0.8, 0, Math.PI * 2); ctx.fill(); }
+      else { star(p.s * 1.3); }
+      ctx.restore();
+    });
+    if (parts.length) raf = requestAnimationFrame(tick); else { raf = 0; if (cv && cv.parentNode) cv.parentNode.removeChild(cv); }
+  }
+  function star(r) {
+    ctx.beginPath();
+    for (var i = 0; i < 10; i++) { var a = Math.PI / 5 * i - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+    ctx.closePath(); ctx.fill();
+  }
+  function confetti(o) {
+    o = o || {};
+    if (reduce() || !document.body) return;
+    canvas();
+    var n = o.n || 120, from = o.from;
+    for (var i = 0; i < n; i++) {
+      var p = { c: (o.colors || COLORS)[i % (o.colors || COLORS).length], s: 4 + Math.random() * 5, k: Math.random() < 0.6 ? 0 : Math.random() < 0.7 ? 1 : 2,
+        r: Math.random() * 6, vr: (Math.random() - 0.5) * 0.3, t: Math.random() * 6, sway: 0.6 + Math.random(), g: 0.12 + Math.random() * 0.06, life: 160 + Math.random() * 80 };
+      if (from) { var a = Math.random() * Math.PI * 2, sp = 4 + Math.random() * 9; p.x = from.x; p.y = from.y; p.vx = Math.cos(a) * sp; p.vy = Math.sin(a) * sp - 5; }
+      else { p.x = Math.random() * innerWidth; p.y = -20 - Math.random() * innerHeight * 0.4; p.vx = (Math.random() - 0.5) * 2; p.vy = 2 + Math.random() * 3; }
+      parts.push(p);
+    }
+    if (!raf) raf = requestAnimationFrame(tick);
+  }
+  var css = false;
+  function addCss() {
+    if (css) return; css = true;
+    var s = document.createElement('style');
+    s.textContent = '.cel-wrap{position:fixed;inset:0;display:grid;place-items:center;z-index:9997;background:rgba(20,24,48,.35);animation:celfade .25s ease-out}' +
+      '.cel-card{position:relative;background:#fff;border-radius:28px;padding:26px 34px 22px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.25);animation:celpop .55s cubic-bezier(.2,1.6,.4,1);max-width:86vw}' +
+      '.cel-card h2{margin:6px 0 4px;font-size:clamp(26px,6vw,40px);color:#2a2f45}.cel-card p{margin:0;color:#5a6280;font-size:18px}' +
+      '.cel-stars{font-size:46px;letter-spacing:6px;line-height:1}.cel-stars span{display:inline-block;animation:celstar .6s cubic-bezier(.2,1.8,.4,1) both}' +
+      '.cel-stars span:nth-child(2){animation-delay:.15s;font-size:60px}.cel-stars span:nth-child(3){animation-delay:.3s}' +
+      '.cel-ray{position:absolute;inset:-60px;z-index:-1;background:repeating-conic-gradient(from 0deg,rgba(255,210,63,.35) 0 10deg,transparent 10deg 20deg);border-radius:50%;animation:celspin 8s linear infinite;-webkit-mask:radial-gradient(circle,#000 30%,transparent 70%);mask:radial-gradient(circle,#000 30%,transparent 70%)}' +
+      '@keyframes celfade{from{opacity:0}}@keyframes celpop{from{transform:scale(.3) rotate(-8deg);opacity:0}}@keyframes celstar{from{transform:scale(0) rotate(-90deg)}}@keyframes celspin{to{transform:rotate(360deg)}}' +
+      '@media (prefers-reduced-motion:reduce){.cel-card,.cel-stars span,.cel-ray{animation:none}}';
+    document.head.appendChild(s);
+  }
+  function big(title, sub, ms) {
+    addCss();
+    return new Promise(function (res) {
+      var w = document.createElement('div'); w.className = 'cel-wrap'; w.setAttribute('role', 'status');
+      w.innerHTML = '<div class="cel-card"><div class="cel-ray"></div><div class="cel-stars"><span>⭐</span><span>⭐</span><span>⭐</span></div><h2></h2><p></p></div>';
+      w.querySelector('h2').textContent = title || 'Well done!'; w.querySelector('p').textContent = sub || '';
+      var closed = false; function close() { if (closed) return; closed = true; w.remove(); res(); }
+      w.addEventListener('click', close); document.body.appendChild(w);
+      var r = w.querySelector('.cel-card').getBoundingClientRect();
+      confetti({ n: 90, from: { x: r.left + r.width / 2, y: r.top + r.height / 2 } }); setTimeout(function () { confetti({ n: 80 }); }, 250);
+      setTimeout(close, ms || 2600);
+    });
+  }
+  root.Celebrate = { confetti: confetti, big: big };
+})(typeof window !== 'undefined' ? window : this);
+
 // ---- Chess engine: board = 64 array, index r*8+f, r=0 is rank 8 ----
 const Engine = (() => {
   const FILES = 'abcdefgh';
@@ -1607,7 +1893,11 @@ const today = () => new Date().toISOString().slice(0, 10);
 const main = $('#main');
 
 // ---------- saved progress (this browser only) ----------
-const KEY = 'little-knights-v1';
+// several children can share one device: each child's progress has its own key (the first child keeps the original key)
+const PKEY = 'little-knights-profiles';
+let PROFS = null; try { PROFS = JSON.parse(localStorage.getItem(PKEY) || 'null'); } catch (e) {}
+if (!PROFS || !Array.isArray(PROFS.list) || !PROFS.list.length) PROFS = { list: [{ id: 'a', key: 'little-knights-v1' }], active: 'a' };
+const KEY = (PROFS.list.find(p => p.id === PROFS.active) || PROFS.list[0]).key;
 const DEF = { name: '', age: 6, xp: 0, coins: 0, streak: 0, lastDay: '', done: {}, pz: { tried: 0, solved: 0, first: 0, points: 400 },
   games: { w: 0, l: 0, d: 0 }, sqBest: 0, theme: 'ocean', owned: ['ocean'], voiceOn: true, voiceURI: '', rate: 0.95, sfx: true,
   unlockAll: false, pc: {}, kc: {}, faces: true, watched: {}, day: { date: '', warm: 0, lesson: 0, puzzles: 0, game: 0 } };
@@ -1658,7 +1948,7 @@ function speak(text, onend) {
 let movieTok = 0;
 function speakP(text, who) { return new Promise(r => { let d = false; const fin = () => { if (!d) { d = true; r(); } }; speak(text, fin, who); setTimeout(fin, 2500 + text.length * 95 / P.rate); }); }
 function owlMood(m) { $$('.owl').forEach(o => { o.classList.remove('happy', 'sad'); void o.getBoundingClientRect(); o.classList.add(m); setTimeout(() => o.classList.remove(m), 1300); }); }
-const hush = () => { speakTok++; movieTok++; try { synth && synth.cancel(); } catch (e) {} setOwl(false); };
+const hush = () => { speakTok++; movieTok++; try { synth && synth.cancel(); } catch (e) {} try { window.__stopVoice && window.__stopVoice(); } catch (e) {} setOwl(false); };
 
 // ---------- sounds ----------
 let AC;
@@ -3641,6 +3931,159 @@ function spendTicket(play) {
     $('#replace').onclick = startPlacement;
   };
 }
+
+// ---------- v7 (2026-12-12): Family Pass (free and Plus parts) + several children on one device ----------
+// The pass itself lives in pass.js (shared with Curious Minds). While FamilyPass.CONFIG.enforce is false nothing is locked;
+// grown-ups can preview the locks with ?fp=preview on the web address.
+{
+  const FP = window.FamilyPass;
+  const FREE_LANDS = 2;   // lands 1-2 (Pawn Explorer and the second land) are free; the Think-Ahead Tower and later lands are Plus
+  const FREE_PUZZLES = 5; // one puzzle set a day is free
+  const PLUS_GAMES = { memory: 'Memory Match', race: 'Pawn Race', danger: 'Danger Detector', checkd: 'Check Detective' };
+  const sayIt = t => speak(t);
+
+  const _sl = startLesson;
+  startLesson = (li, ki) => li < FREE_LANDS ? _sl(li, ki) : FP.guard(Art.LANDS[li].name, () => _sl(li, ki), sayIt);
+  const _sp = startPuzzles;
+  startPuzzles = theme => {
+    const n = P.day.date === today() ? P.day.puzzles : 0;
+    if (n < FREE_PUZZLES) return _sp(theme);
+    FP.guard('More puzzles today', () => _sp(theme), sayIt);
+  };
+  // Plus games: stop the tap before the game (and its ticket) starts
+  main.addEventListener('click', e => {
+    const b = e.target.closest('[data-g]'); if (!b || !PLUS_GAMES[b.dataset.g] || !FP.locked()) return;
+    e.stopPropagation(); e.preventDefault();
+    FP.guard(PLUS_GAMES[b.dataset.g], () => b.click(), sayIt);
+  }, true);
+  const _games = VIEWS.games;
+  VIEWS.games = () => { _games(); if (FP.locked()) $$('[data-g]', main).forEach(b => { if (PLUS_GAMES[b.dataset.g]) b.insertAdjacentHTML('beforeend', FP.badge()); }); };
+  const _learn = VIEWS.learn;
+  VIEWS.learn = () => { _learn(); if (FP.locked()) $$('.lbanner', main).forEach((x, li) => { if (li >= FREE_LANDS) x.insertAdjacentHTML('beforeend', FP.badge()); }); };
+
+  // ---- children on this device ----
+  const saveProfs = () => { try { localStorage.setItem(PKEY, JSON.stringify(PROFS)); } catch (e) {} };
+  const kidInfo = p => { try { const d = JSON.parse(localStorage.getItem(p.key) || '{}'); return { name: d.name || 'New player', buddy: d.buddy, hat: d.hat }; } catch (e) { return { name: 'New player' }; } };
+  const kidFace = i => i.buddy && typeof Art !== 'undefined' ? Art.buddy(i.buddy, i.hat) : `<span class="ava">${esc(i.name[0].toUpperCase())}</span>`;
+  function switchTo(id) { PROFS.active = id; saveProfs(); try { sessionStorage.setItem('lk-who', '1'); } catch (e) {} location.reload(); }
+  function addKid() { const id = Date.now().toString(36); PROFS.list.push({ id, key: 'little-knights-v1.' + id }); saveProfs(); switchTo(id); }
+  function whoPicker() {
+    modal(`${OWL.replace('class="owl"', 'class="owl" style="width:90px"')}<h2>Who's playing?</h2><div class="buddies" id="whob" style="display:flex;flex-wrap:wrap;justify-content:center;gap:12px">${PROFS.list.map(p => { const i = kidInfo(p);
+      return `<button data-who="${p.id}" class="${p.id === PROFS.active ? 'on' : ''}">${kidFace(i)}<small>${esc(i.name)}</small></button>`; }).join('')}</div>`, m => {
+      speak("Who's playing today?");
+      $$('[data-who]', m).forEach(b => b.onclick = () => { try { sessionStorage.setItem('lk-who', '1'); } catch (e) {} if (b.dataset.who === PROFS.active) { closeModal(); speak(`Hi ${kid()}!`); } else switchTo(b.dataset.who); });
+    });
+  }
+  document.addEventListener('click', e => { if (e.target.closest('#stats .me') && PROFS.list.length > 1) whoPicker(); });
+  setTimeout(() => { let asked = false; try { asked = !!sessionStorage.getItem('lk-who'); } catch (e) {} if (P.name && PROFS.list.length > 1 && !asked) whoPicker(); }, 0);
+
+  function renderKids() {
+    const box = $('#kids'); if (!box) return;
+    box.innerHTML = PROFS.list.map(p => { const i = kidInfo(p), on = p.id === PROFS.active;
+      return `<div class="row" style="gap:10px;align-items:center;margin:8px 0"><span style="width:44px;height:44px;display:inline-flex">${kidFace(i)}</span><b style="flex:1">${esc(i.name)}${on ? ' <small class="mute">(playing now)</small>' : ''}</b>
+        ${on ? '' : `<button data-sw="${p.id}">Switch</button><button data-rm="${p.id}" class="ghost">Remove</button>`}</div>`; }).join('');
+    $$('[data-sw]', box).forEach(b => b.onclick = () => switchTo(b.dataset.sw));
+    $$('[data-rm]', box).forEach(b => b.onclick = () => {
+      const p = PROFS.list.find(x => x.id === b.dataset.rm);
+      if (!p || !confirm(`Remove ${kidInfo(p).name} and all their progress from this device? This cannot be undone.`)) return;
+      try { localStorage.removeItem(p.key); } catch (e) {}
+      PROFS.list = PROFS.list.filter(x => x !== p); saveProfs(); renderKids();
+    });
+  }
+  const _set = VIEWS.settings;
+  VIEWS.settings = () => {
+    _set();
+    const grid = main.querySelector('.grid2'); if (!grid) return;
+    const c = FP.settingsCard(); if (c) { c.classList.add('card'); grid.prepend(c); }
+    grid.insertAdjacentHTML('beforeend', `<div class="card"><h3>Children on this device</h3><p class="mute" style="margin:4px 0 6px">Each child has their own progress, buddy and stickers. Tap the name at the top to change who is playing.</p>
+      <div id="kids"></div><button id="addkid" class="primary">Add a child</button></div>`);
+    $('#addkid').onclick = addKid;
+    renderKids();
+  };
+  FP.onChange(() => { if (['learn', 'games', 'settings'].includes((location.hash || '#home').slice(1))) route(); });
+}
+
+// ---------- v8 (2026-12-12): recorded natural voices ----------
+// Every fixed line is recorded in advance with a natural voice (Kokoro, free and open source), one voice per character:
+// voice/manifest.json maps "who|sentence" to an mp3. Sentences with no recording (for example ones that name a square)
+// fall back to the device voice. Grown-ups can switch back to the device voice in Settings.
+{
+  const VBASE = 'voice/';
+  let VMAN = null;
+  fetch(VBASE + 'manifest.json').then(r => r.ok ? r.json() : null).then(j => { VMAN = j; }).catch(() => {});
+  const norm = t => t.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').split(/\s+/).join(' ').trim().toLowerCase();
+  function clipFor(who, part) {
+    if (!VMAN) return null;
+    const nm = (P.name || '').trim();
+    const t = nm.length > 1 ? part.split(nm).join('{name}') : part;
+    return VMAN[who + '|' + norm(t)] || null;
+  }
+  const AUD = new Audio(); AUD.preload = 'auto';
+  let stopCur = null;
+  window.__stopVoice = () => { try { AUD.pause(); } catch (e) {} if (stopCur) { const s = stopCur; stopCur = null; s(); } };
+  const deviceSpeak = speak;
+  window.__voiceLog = window.__voiceLog || null; // tests: set to [] to collect what was said and how
+  speak = function (text, onend, who = 'hoot') {
+    if (!VMAN || P.recVoice === false || !P.voiceOn) return deviceSpeak(text, onend, who);
+    const parts = sayable(nameIt(text)).match(/[^.!?]+[.!?]*\s*/g) || [text];
+    let my = ++speakTok, i = 0, ended = false;
+    const finish = () => { if (ended) return; ended = true; setTalk(null); duck(false); onend && onend(); };
+    const alive = () => speakTok === my;
+    setTalk(who); duck(true);
+    const next = () => {
+      if (!alive()) return;
+      if (i >= parts.length) return finish();
+      const part = parts[i++].trim(); if (!part) return next();
+      const clip = clipFor(who, part);
+      if (window.__voiceLog) window.__voiceLog.push([who, part, !!clip]);
+      if (!clip) { deviceSpeak(part, () => { my = speakTok; setTalk(who); setTimeout(next, 120); }, who); my = speakTok; return; }
+      let done = false;
+      const go = () => { if (done) return; done = true; stopCur = null; AUD.onended = AUD.onerror = null; if (alive()) setTimeout(next, /\?$/.test(part) ? 220 : 120); };
+      stopCur = () => { done = true; };
+      AUD.onended = go; AUD.onerror = () => { if (done) return; done = true; deviceSpeak(part, () => { my = speakTok; setTimeout(next, 120); }, who); my = speakTok; };
+      AUD.src = VBASE + clip; AUD.playbackRate = Math.max(0.8, Math.min(1.2, (P.rate || 0.95) / 0.95));
+      const pr = AUD.play(); if (pr && pr.catch) pr.catch(() => AUD.onerror && AUD.onerror());
+    };
+    next();
+  };
+  // Settings: natural recorded voice on or off
+  const _set2 = VIEWS.settings;
+  VIEWS.settings = () => {
+    _set2();
+    const von = $('#von'); if (!von) return;
+    von.closest('label').insertAdjacentHTML('afterend', `<label class="row" style="margin:8px 0"><input type="checkbox" id="recv" ${P.recVoice !== false ? 'checked' : ''} style="width:auto;min-height:auto"> Natural recorded voices (recommended). Off = this device's own voice.</label>`);
+    $('#recv').onchange = e => { P.recVoice = e.target.checked; save(); speak("Hello! I'm Professor Hoot, and I love chess."); };
+  };
+}
+
+// ---------- v8 (2026-12-12): recorded sound effects, bigger celebrations, blinking buddies ----------
+// sfx/*.mp3 are made for these apps (shared with Curious Minds). Until they load, the old tones play.
+{
+  const FXB = {}; let fxAsked = false;
+  const FXMAP = { move: 'move', cap: 'capture', ok: 'good', bad: 'bad', star: 'star', pop: 'pop', win: 'win', chest: 'chest', coin: 'coin', whoosh: 'whoosh' };
+  function loadFx() {
+    if (fxAsked || !AC || typeof fetch !== 'function') return; fxAsked = true;
+    [...new Set(Object.values(FXMAP))].forEach(n => fetch('sfx/' + n + '.mp3').then(r => r.ok ? r.arrayBuffer() : null)
+      .then(b => b && new Promise((res, rej) => AC.decodeAudioData(b, res, rej))).then(buf => { if (buf) FXB[n] = buf; }).catch(() => {}));
+  }
+  function fx(n, vol = 1) {
+    if (!P.sfx) return true;
+    try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === 'suspended') AC.resume(); } catch (e) { return false; }
+    loadFx(); const b = FXB[n]; if (!b) return false;
+    try { const s = AC.createBufferSource(), g = AC.createGain(); g.gain.value = vol; s.buffer = b; s.connect(g).connect(AC.destination); s.start(); return true; } catch (e) { return false; }
+  }
+  const VOL = { move: .6, cap: .8, ok: .8, bad: .6, star: .7, pop: .6, win: .85, chest: .8, coin: .7, whoosh: .5 };
+  Object.keys(FXMAP).forEach(k => { const old = SFX[k] || (() => {}); SFX[k] = () => { if (!fx(FXMAP[k], VOL[k])) old(); }; });
+  // bigger confetti: paper pieces that flutter, from the same spot as before
+  const _burst = burst;
+  burst = (x, y) => { if (window.Celebrate) Celebrate.confetti({ n: 80, from: { x: x == null ? innerWidth / 2 : x, y: y == null ? innerHeight / 2 : y } }); else _burst(x, y); };
+  const _win = SFX.win;
+  SFX.win = () => { _win(); if (window.Celebrate) setTimeout(() => Celebrate.confetti({ n: 90 }), 150); };
+  // buddies blink now and then (Professor Hoot already does)
+  document.head.insertAdjacentHTML('beforeend', '<style>.buddy .eyes{transform-origin:50px 52px;animation:bblink 5.5s infinite}.buddy:nth-of-type(2n) .eyes{animation-delay:-2.2s}@keyframes bblink{0%,93%,100%{transform:scaleY(1)}95.5%{transform:scaleY(.1)}}@media (prefers-reduced-motion:reduce){.buddy .eyes{animation:none}}</style>');
+}
+// test hooks (used by the browser checks)
+window.__say = (t, who) => speak(t, null, who); window.__sfx = SFX;
 
 window.__state = () => ({ R, P });
 renderTop(); route();
